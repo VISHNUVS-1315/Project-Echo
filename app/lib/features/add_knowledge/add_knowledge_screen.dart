@@ -9,11 +9,13 @@ import 'package:project_echo/widgets/record_detail_dialog.dart';
 class AddKnowledgeScreen extends StatefulWidget {
   final ApiService apiService;
   final VoidCallback onRecordSaved;
+  final String? initialUploadExtension;
 
   const AddKnowledgeScreen({
     super.key,
     required this.apiService,
     required this.onRecordSaved,
+    this.initialUploadExtension,
   });
 
   @override
@@ -35,6 +37,17 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
   KnowledgeRecord? _lastSaved;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialUploadExtension != null) {
+      _isUploadMode = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickFile();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _titleController.dispose();
     _projectController.dispose();
@@ -46,10 +59,12 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['txt', 'pdf'],
+        allowedExtensions: widget.initialUploadExtension == null
+            ? ['txt', 'pdf']
+            : [widget.initialUploadExtension!],
         withData: true,
       );
-      if (result == null || result.files.isEmpty) return;
+      if (!mounted || result == null || result.files.isEmpty) return;
       final file = result.files.first;
       if (file.bytes == null) {
         setState(() => _error = 'Could not read selected file bytes.');
@@ -65,7 +80,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
         }
       });
     } catch (e) {
-      setState(() => _error = 'File picker error: $e');
+      if (mounted) setState(() => _error = 'File picker error: $e');
     }
   }
 

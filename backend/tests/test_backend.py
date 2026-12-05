@@ -224,3 +224,36 @@ def test_qa_cross_source_followup_unsupported_and_forgotten_knowledge(client):
     fk_list = fk_resp.json()["forgotten_knowledge"]
     assert len(fk_list) >= 1
     assert "Auth Token Cache Timeout" in fk_list[0]["title"]
+
+
+def test_question_source_type_scope_and_validation(client):
+    tc, _ = client
+    for source_type in ("pdf", "txt", "note"):
+        tc.post("/records/", json={
+            "title": f"Battery decision {source_type}",
+            "content": "Lithium batteries were selected to reduce vehicle weight.",
+            "source_type": source_type,
+            "project": "Vehicle",
+        })
+    for source_type in ("pdf", "txt", "note"):
+        response = tc.post("/questions/", json={
+            "question": "Why were lithium batteries selected?",
+            "project": "Vehicle",
+            "source_type": source_type,
+        })
+        assert response.status_code == 200
+        answer = response.json()
+        assert answer["references"]
+        assert {r["source_type"] for r in answer["references"]} == {source_type}
+    unfiltered = tc.post("/questions/", json={
+        "question": "Why were lithium batteries selected?",
+    }).json()
+    assert {r["source_type"] for r in unfiltered["references"]} == {"pdf", "txt", "note"}
+    assert tc.post("/questions/", json={
+        "question": "Battery decision", "source_type": "exe",
+    }).status_code == 422
+    missing = tc.post("/questions/", json={
+        "question": "Battery decision", "project": "Other", "source_type": "pdf",
+    }).json()
+    assert missing["insufficient_evidence"] is True
+    assert missing["references"] == []
