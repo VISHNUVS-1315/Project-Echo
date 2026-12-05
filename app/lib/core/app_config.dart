@@ -1,17 +1,13 @@
+import 'package:flutter/foundation.dart';
+
 class AppConfig {
-  // Backend API base URL
-  // For Android emulator: http://10.0.2.2:8000
-  // For USB phone with adb reverse: http://10.0.2.2:8000 or http://localhost:8000
-  // For web deployment: configure via --dart-define
-  static const String defaultBaseUrl = 'http://10.0.2.2:8000';
+  static const _configuredUrl = String.fromEnvironment('BASE_URL');
 
-  /// Base URL configured via --dart-define during build
-  static String get baseUrl => _baseUrl ?? defaultBaseUrl;
-
-  static String? _baseUrl;
-
-  /// Configure base URL from build flags
-  static void configure({required String baseUrl}) {
-    _baseUrl = baseUrl;
+  static String get baseUrl {
+    if (_configuredUrl.isNotEmpty) return _configuredUrl;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8000';
+    }
+    return 'http://127.0.0.1:8000';
   }
 }

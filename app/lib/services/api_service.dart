@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:project_echo/core/app_config.dart';
 import 'package:http/http.dart' as http;
 import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
 import 'package:project_echo/features/ask_echo/question_model.dart';
@@ -7,15 +8,15 @@ import 'package:project_echo/features/project_memory/timeline_model.dart';
 class ApiService {
   final String baseUrl;
 
-  ApiService({String baseUrl = 'http://10.0.2.2:8000'})
-      : baseUrl = baseUrl;
+  ApiService({String? baseUrl})
+      : baseUrl = (baseUrl ?? AppConfig.baseUrl).replaceFirst(RegExp(r'/+
 
   /// Health check
   Future<bool> checkHealth() async {
     try {
       final response = await http.get(
         Uri.parse('$baseUrl/health'),
-      );
+      ).timeout(_timeout);
       return response.statusCode == 200;
     } catch (e) {
       return false;
@@ -26,11 +27,11 @@ class ApiService {
   Future<List<KnowledgeRecord>> listRecords({
     String? project,
   }) async {
-    final uri = Uri.parse('$baseUrl/records/');
-    final response = await http.get(uri);
+    final uri = _listUri('records', project);
+    final response = await http.get(uri).timeout(_timeout);
 
     if (response.statusCode == 200) {
-      final List<dynamic> jsonList = jsonDecode(response.body);
+      final List<dynamic> jsonList = _decode(response);
       return jsonList.map((json) => KnowledgeRecord.fromJson(json)).toList();
     } else {
       throw Exception('Failed to load records: ${response.statusCode}');
@@ -46,8 +47,8 @@ class ApiService {
       body: jsonEncode(record.toJson()),
     );
 
-    if (response.statusCode == 201) {
-      return KnowledgeRecord.fromJson(jsonDecode(response.body));
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return KnowledgeRecord.fromJson(_decode(response));
     } else {
       throw Exception('Failed to create record: ${response.body}');
     }
@@ -63,7 +64,7 @@ class ApiService {
     );
 
     if (response.statusCode == 200) {
-      return AnswerResponse.fromJson(jsonDecode(response.body));
+      return AnswerResponse.fromJson(_decode(response));
     } else {
       throw Exception('Failed to get answer: ${response.body}');
     }
@@ -73,11 +74,11 @@ class ApiService {
   Future<List<TimelineEntry>> listTimeline({
     String? project,
   }) async {
-    final uri = Uri.parse('$baseUrl/timeline/');
-    final response = await http.get(uri);
+    final uri = _listUri('timeline', project);
+    final response = await http.get(uri).timeout(_timeout);
 
     if (response.statusCode == 200) {
-      final List<dynamic> jsonList = jsonDecode(response.body);
+      final List<dynamic> jsonList = _decode(response);
       return jsonList.map((json) => TimelineEntry.fromJson(json)).toList();
     } else {
       throw Exception('Failed to load timeline: ${response.statusCode}');
@@ -93,8 +94,8 @@ class ApiService {
       body: jsonEncode(entry.toJson()),
     );
 
-    if (response.statusCode == 201) {
-      return TimelineEntry.fromJson(jsonDecode(response.body));
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return TimelineEntry.fromJson(_decode(response));
     } else {
       throw Exception('Failed to add timeline entry: ${response.body}');
     }
@@ -109,25 +110,20 @@ class ApiService {
   }) async {
     final uri = Uri.parse('$baseUrl/upload/');
 
-    final String fileString = String.fromCharCodes(bytes);
-
+    final extension = sourceType == 'pdf' ? 'pdf' : 'txt';
     final request = http.MultipartRequest('POST', uri);
     request.fields['title'] = title;
-    if (project != null) {
-      request.fields['project'] = project;
+    if (project != null) request.fields['project'] = project;
+    request.files.add(http.MultipartFile.fromBytes(
+      'file', bytes, filename: 'source.$extension',
+    ));
+
+    final response = await request.send()
+        .then(http.Response.fromStream)
+        .timeout(_timeout);
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return KnowledgeRecord.fromJson(_decode(response));
     }
-    request.fields['source_type'] = sourceType;
-
-    request.fields['file_content'] = fileString;
-    request.fields['filename'] = 'upload${DateTime.now().millisecond}.${sourceType == 'pdf' ? 'pdf' : 'txt'}';
-
-    final response = await request.send();
-    final responseStream = await http.Response.fromStream(response);
-
-    if (response.statusCode == 201) {
-      return KnowledgeRecord.fromJson(jsonDecode(responseStream.body));
-    } else {
-      throw Exception('Failed to upload file: ${responseStream.body}');
-    }
+    throw Exception('Failed to upload file: ${response.body}');
   }
 }

@@ -48,53 +48,30 @@ Project Echo is an AI organizational memory app for project teams. Teammates can
   - If no matching records: "insufficient evidence" message
   - Search-only mode when AI unavailable
 
-### Configuration
-- **Base URL**: Configured via `--dart-define` during Flutter build
-- **Android Emulator**: `http://10.0.2.2:8000` (routes to host machine)
-- **USB Phone**: `adb reverse tcp:8000 tcp:8000` required
-- **Web**: Configured via `--dart-define` with HTTPS for cloud demo
+### Run the backend
 
-## Setup Instructions
+From the repository root on Windows:
 
-### Prerequisites
-- Flutter 3.44.2+
-- Python 3.14+
-- Android SDK (included with Flutter)
-- Git
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\.venv\Scripts\python.exe backend/app.py
+```
 
-### Backend Setup
-1. Create a virtual environment:
-   ```bash
-   python -m venv venv
-   .\venv\Scripts\activate
-   ```
-2. Install dependencies:
-   ```bash
-   pip install fastapi uvicorn "sqlalchemy[asyncio]" aiofiles httpx python-multipart
-   ```
-3. Start the backend:
-   ```bash
-   cd backend
-   .\venv\Scripts\python app.py
-   ```
-4. Verify health:
-   ```bash
-   curl http://10.0.2.2:8000/health
-   ```
-   Should return: `{"status": "healthy"}`
+Verify at `http://127.0.0.1:8000/health`, then open another terminal and run
+`cd app` and `flutter pub get`.
 
-### Flutter App Setup
-1. Install dependencies:
-   ```bash
-   cd app
-   flutter pub get
-   ```
-2. Build and run:
-   - **Android Emulator**: `flutter run -d emulator-5554`
-   - **Windows Desktop**: `flutter run -d windows`
-   - **Configure backend URL**: `flutter build apk --dart-define BASE_URL=http://10.0.2.2:8000`
+| Target | Command |
+|---|---|
+| Android emulator | `flutter run -d <emulator-id>` |
+| USB Android phone | `adb reverse tcp:8000 tcp:8000`, then `flutter run -d <device-id> --dart-define=BASE_URL=http://127.0.0.1:8000` |
+| Web development | `flutter run -d chrome` |
+| Release APK with a deployed backend | `flutter build apk --release --dart-define=BASE_URL=https://YOUR_API_HOST` |
 
-### Demo Workflow
+Find the Android ID with `flutter devices`. Local HTTP is enabled in Android
+debug builds. Use HTTPS for a release APK or an HTTPS-hosted web app.
+
+
 1. Start the backend
 2. Run the Flutter app
 3. Add three fictional records (see walkthrough.md)
@@ -104,28 +81,7 @@ Project Echo is an AI organizational memory app for project teams. Teammates can
 
 ## Demo Commands
 
-### Full Demo Setup
-```bash
-# 1. Start backend
-cd backend
-.\venv\Scripts\activate
-.\venv\Scripts\python app.py
-
-# 2. In another terminal, start Flutter on emulator
-cd app
-flutter emulators --launch Pixel_9
-flutter run
-
-# 3. Add demo records via the UI
-#    - Knowledge Library → FAB → Add three records
-
-# 4. Test questions
-#    - "Why was the ETL pipeline adopted?"
-#    - "What is the system latency?"
-#    - "What are the Q2 goals?"
-#    - "What happened after the decision?"
-#    - "What was the weather on March 1, 2024?" (should show insufficient evidence)
-```
+Use the backend and Flutter commands above, then follow [the demo walkthrough](demo/walkthrough.md).
 
 ## Evaluation Checklist
 
@@ -152,7 +108,6 @@ flutter run
 - **Live AI integration**: Adaptation Labs AI credits not yet integrated; search-only mode used for verification
 - **Device testing**: APK built and verified on emulator setup; USB device testing pending
 - **Cloud deployment**: Backend deployed locally; cloud deployment pending account authentication
-- **PDF text extraction**: pdfminer not installed; TXT and note sources work fully
 
 ## APK Information
 - **Path**: `app/build/app/outputs/flutter-apk/app-debug.apk`
@@ -161,5 +116,5 @@ flutter run
 - **Tested on**: Android Emulator (Pixel 9), Web deployment
 
 ## GitHub
-- **Repository**: https://github.com/DataBytes-Organisation/Project-Echo
+- **Repository**: https://github.com/VISHNUVS-1315/Project-Echo
 - **Commit**: Pushed after verification

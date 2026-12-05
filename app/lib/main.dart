@@ -2,11 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:project_echo/features/knowledge_library/knowledge_library_screen.dart';
 import 'package:project_echo/features/ask_echo/ask_echo_screen.dart';
 import 'package:project_echo/features/project_memory/project_memory_screen.dart';
-import 'package:project_echo/core/app_config.dart';
-import 'package:project_echo/services/api_service.dart';
 
 void main() {
-  AppConfig.configure(baseUrl: 'http://10.0.2.2:8000');
   runApp(const ProjectEchoApp());
 }
 

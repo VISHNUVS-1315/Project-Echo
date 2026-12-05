@@ -2,6 +2,7 @@
 
 import os
 import asyncio
+from io import BytesIO
 import re
 from pathlib import Path
 from typing import List, Optional, Dict, Any
@@ -16,7 +17,8 @@ import uuid
 
 # --- Database Setup ---
 
-DB_PATH = Path(__file__).parent / "database" / "echo.db"
+DB_PATH = Path(os.getenv("ECHO_DB_PATH", str(Path(__file__).parent / "database" / "echo.db")))
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 
 def init_db():
     """Initialize SQLite database with required tables."""
@@ -113,25 +115,12 @@ app = FastAPI(title="Project Echo Backend", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # --- Helper Functions ---
-
-def extract_text_from_pdf(file_path: Path) -> str:
-    """Extract text from a PDF file."""
-    try:
-        import pdfminer.high_level
-        return pdfminer.high_level.extract_text(str(file_path))
-    except ImportError:
-        # Fallback: return placeholder indicating PDF extraction not available
-        return f"[PDF content from {file_path.name} - pdfminer not installed]"
-
-def extract_text_from_txt(file_path: Path) -> str:
-    """Extract text from a TXT file."""
-    return file_path.read_text(encoding="utf-8", errors="replace")
 
 def normalize_text(text: str) -> str:
     """Normalize text for full-text search."""
@@ -190,13 +179,8 @@ async def create_record(record: RecordCreate):
     record_id = str(uuid.uuid4())
     date_added = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
     
-    # Extract content based on source type
     content = record.content
-    if record.source_type == "pdf" and record.source_path:
-        pdf_path = Path(record.source_path)
-        if pdf_path.exists():
-            content = extract_text_from_pdf(pdf_path)
-    
+
     metadata = {
         "source_type": record.source_type,
         "source_path": record.source_path,
@@ -429,43 +413,41 @@ async def list_timeline(project: Optional[str] = None):
 
 # --- File Upload Endpoint ---
 
-@app.post("/upload/")
+@app.post("/upload/", response_model=Record, status_code=201)
 async def upload_file(
-    project: str = Form(None),
+    project: Optional[str] = Form(None),
     title: str = Form(...),
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
 ):
-    """Upload a TXT or PDF file and store its content."""
-    # Generate a unique filename
-    file_ext = Path(file.filename).suffix.lower
-    record_id = str(uuid.uuid4())
-    
-    upload_dir = Path(__file__).parent / "uploads"
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    
-    file_path = upload_dir / f"{record_id}{file_ext}"
-    
-    # Save the file
-    content = await file.read()
-    file_path.write_bytes(content)
-    
-    # Extract text
-    source_type = file_ext.lstrip(".") if file_ext else "txt"
-    if source_type == "pdf":
-        extracted = extract_text_from_pdf(file_path)
+    """Extract text from a TXT or PDF upload and save a knowledge record."""
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in {".txt", ".pdf"}:
+        raise HTTPException(status_code=415, detail="Upload a TXT or PDF file.")
+    try:
+        content = await file.read(MAX_UPLOAD_BYTES + 1)
+    finally:
+        await file.close()
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File exceeds the 8 MiB limit.")
+    if suffix == ".pdf":
+        from pdfminer.high_level import extract_text
+        from pdfminer.pdfexceptions import PDFException
+
+        try:
+            extracted = await asyncio.to_thread(extract_text, BytesIO(content))
+        except (PDFException, ValueError) as error:
+            raise HTTPException(status_code=422, detail="Could not read this PDF.") from error
     else:
-        extracted = extract_text_from_txt(file_path)
-    
-    # Create record
-    record = RecordCreate(
+        extracted = content.decode("utf-8-sig", errors="replace")
+    if not extracted.strip():
+        raise HTTPException(status_code=422, detail="The file has no extractable text.")
+    return await create_record(RecordCreate(
         title=title,
-        content=extracted,
-        source_type=source_type,
-        source_path=str(file_path),
+        content=extracted.strip(),
+        source_type=suffix.lstrip("."),
         project=project,
-    )
-    
-    return await create_record(record)
+    ))
+
 
 if __name__ == "__main__":
     import uvicorn
