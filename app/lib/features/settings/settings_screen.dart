@@ -84,11 +84,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _section(String title, List<Widget> children) => Container(
     decoration: AppDecorations.elevatedCard(),
     margin: const EdgeInsets.only(bottom: 20),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    child: Material(
+      color: AppColors.surfaceWhite,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
         child: Text(title, style: const TextStyle(fontSize: 12, color: AppColors.secondaryText, fontWeight: FontWeight.w600))),
       ...children,
     ]),
+    ),
   );
 
   Widget _preference(String label, String? hint, Widget control) => Padding(
