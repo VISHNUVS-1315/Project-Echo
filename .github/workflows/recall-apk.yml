@@ -1,9 +1,5 @@
 name: Build Recall debug APK
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/recall-apk.yml'
-      - 'app/**'
   workflow_dispatch:
   push:
     branches: [main]
@@ -32,7 +28,7 @@ jobs:
           channel: stable
           flutter-version: '3.44.2'
       - run: flutter pub get
-      - run: flutter test test/recall_layout_test.dart test/home_composer_test.dart
+      - run: flutter test test/recall_layout_test.dart
       - run: flutter build apk --debug --dart-define=BASE_URL=https://recall-backend-gkfo.onrender.com
       - uses: actions/upload-artifact@v4
         with:

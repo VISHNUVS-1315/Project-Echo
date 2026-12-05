@@ -46,7 +46,6 @@ class _RecallShellState extends State<RecallShell> {
   String? _docSearchQuery;
   String? _docProjectFilter;
   String? _askInitialQuestion;
-  String? _askSourceType;
   HealthStatus? _health;
 
   @override
@@ -74,10 +73,9 @@ class _RecallShellState extends State<RecallShell> {
     });
   }
 
-  void _openAskRecall(String? question, {bool resetChat = false, String? sourceType}) {
+  void _openAskRecall(String? question, {bool resetChat = false}) {
     setState(() {
       _askInitialQuestion = question;
-      _askSourceType = sourceType;
       if (resetChat) {
         _askSessionToken++;
       }
@@ -85,7 +83,7 @@ class _RecallShellState extends State<RecallShell> {
     });
   }
 
-  void _openAddKnowledge({String? fileExtension}) {
+  void _openAddKnowledge() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (ctx) => Scaffold(
@@ -98,7 +96,6 @@ class _RecallShellState extends State<RecallShell> {
           ),
           body: SafeArea(
             child: AddKnowledgeScreen(
-              initialUploadExtension: fileExtension,
               apiService: widget.apiService,
               onRecordSaved: _triggerRefresh,
             ),
@@ -123,7 +120,7 @@ class _RecallShellState extends State<RecallShell> {
           key: ValueKey('overview-$_refreshToken'),
           apiService: widget.apiService,
           onOpenDocuments: _openDocuments,
-          onOpenAskRecall: (q, {sourceType}) => _openAskRecall(q, sourceType: sourceType),
+          onOpenAskRecall: (q) => _openAskRecall(q),
           onOpenAddKnowledge: _openAddKnowledge,
           onDataChanged: _triggerRefresh,
         );
@@ -140,7 +137,6 @@ class _RecallShellState extends State<RecallShell> {
           key: ValueKey('ask-$_refreshToken-$_askSessionToken'),
           apiService: widget.apiService,
           initialQuestion: _askInitialQuestion,
-          sourceType: _askSourceType,
         );
       case 3:
         return ProjectMemoryScreen(

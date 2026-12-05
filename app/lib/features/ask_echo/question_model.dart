@@ -15,21 +15,18 @@ class QuestionRequest {
   final String? project;
   final List<ChatMessage> history;
   final String? aiProvider;
-  final String? sourceType;
 
   QuestionRequest({
     required this.question,
     this.project,
     this.history = const [],
     this.aiProvider,
-    this.sourceType,
   });
 
   Map<String, dynamic> toJson() {
     return {
       'question': question,
       'project': project,
-      if (sourceType != null) 'source_type': sourceType,
       'history': history.map((m) => m.toJson()).toList(),
       if (aiProvider != null && aiProvider != 'auto') 'ai_provider': aiProvider,
     };

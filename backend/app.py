@@ -142,7 +142,6 @@ class QuestionRequest(BaseModel):
     project: Optional[str] = None
     history: List[ChatMessage] = Field(default_factory=list)
     ai_provider: Optional[str] = None
-    source_type: Optional[str] = Field(default=None, pattern=r"^(note|txt|pdf)$")
 
 
 class AnswerResponse(BaseModel):
@@ -488,8 +487,6 @@ async def ask_question(question_req: QuestionRequest):
             rows = conn.execute("SELECT * FROM records").fetchall()
 
     records = [dict(r) for r in rows]
-    if question_req.source_type:
-        records = [r for r in records if r["source_type"].lower() == question_req.source_type]
     history_dicts = [{"role": m.role, "content": m.content} for m in question_req.history]
     passages = retrieve_passages(clean_q, records, history=history_dicts, top_k=5)
 

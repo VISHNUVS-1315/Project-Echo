@@ -15,13 +15,11 @@ class _QaTurn {
 class AskEchoScreen extends StatefulWidget {
   final ApiService apiService;
   final String? initialQuestion;
-  final String? sourceType;
 
   const AskEchoScreen({
     super.key,
     required this.apiService,
     this.initialQuestion,
-    this.sourceType,
   });
 
   @override
@@ -120,7 +118,6 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
           project: _selectedProject == 'All Projects' ? null : _selectedProject,
           history: history,
           aiProvider: _selectedBrain,
-          sourceType: widget.sourceType,
         ),
       );
       if (!mounted) return;
@@ -151,11 +148,6 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildToolbar(context),
-              if (widget.sourceType != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text('Searching ${widget.sourceType!.toUpperCase()} records'),
-                ),
               const SizedBox(height: 10),
               Expanded(child: _buildChatBody(context)),
               if (_error != null) ...[

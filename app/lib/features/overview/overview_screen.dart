@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:project_echo/core/app_config.dart';
 import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
 import 'package:project_echo/services/api_service.dart';
@@ -8,8 +7,8 @@ import 'package:project_echo/widgets/record_detail_dialog.dart';
 class OverviewScreen extends StatefulWidget {
   final ApiService apiService;
   final void Function(String query, {String? project}) onOpenDocuments;
-  final void Function(String? initialQuestion, {String? sourceType}) onOpenAskRecall;
-  final void Function({String? fileExtension}) onOpenAddKnowledge;
+  final void Function(String? initialQuestion) onOpenAskRecall;
+  final VoidCallback onOpenAddKnowledge;
   final VoidCallback onDataChanged;
 
   const OverviewScreen({
@@ -27,8 +26,6 @@ class OverviewScreen extends StatefulWidget {
 
 class _OverviewScreenState extends State<OverviewScreen> {
   final TextEditingController _searchController = TextEditingController();
-  String? _sourceType;
-  String _selectedBrain = AppConfig.defaultBrain;
   bool _loading = true;
   bool _importingDemo = false;
   String? _error;
@@ -100,8 +97,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
 
   void _submitPrompt() {
     final text = _searchController.text.trim();
-    AppConfig.setDefaultBrain(_selectedBrain);
-    widget.onOpenAskRecall(text.isEmpty ? null : text, sourceType: _sourceType);
+    widget.onOpenAskRecall(text.isEmpty ? null : text);
   }
 
   @override
@@ -233,58 +229,30 @@ class _OverviewScreenState extends State<OverviewScreen> {
           ),
           const SizedBox(height: 10),
           Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final type in const <String?, String>{null: 'All types', 'pdf': 'PDF', 'txt': 'TXT', 'note': 'Notes'}.entries)
-                ChoiceChip(
-                  label: Text(type.value),
-                  selected: _sourceType == type.key,
-                  onSelected: (_) => setState(() => _sourceType = type.key),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
             runSpacing: 8,
             children: [
-              PopupMenuButton<String>(
-                tooltip: 'Attach PDF or TXT files',
-                onSelected: (type) => widget.onOpenAddKnowledge(fileExtension: type),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'pdf', child: Text('PDF (.pdf)')),
-                  PopupMenuItem(value: 'txt', child: Text('Text (.txt)')),
-                ],
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.attach_file, size: 16),
-                    SizedBox(width: 6),
-                    Text('Attach files'),
-                    Icon(Icons.expand_more, size: 16),
-                  ]),
+              TextButton.icon(
+                onPressed: widget.onOpenAddKnowledge,
+                icon: const Icon(Icons.attach_file,
+                    size: 16, color: AppColors.secondaryText),
+                label: const Text(
+                  'Attach files',
+                  style: TextStyle(
+                    color: AppColors.secondaryText,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _selectedBrain,
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setState(() => _selectedBrain = value);
-                        AppConfig.setDefaultBrain(value);
-                      },
-                      items: const [
-                        DropdownMenuItem(value: 'auto', child: Text('Auto')),
-                        DropdownMenuItem(value: 'adaption_labs', child: Text('Adaption Labs')),
-                        DropdownMenuItem(value: 'gemini', child: Text('Gemini')),
-                      ],
-                    ),
+                  TextButton(
+                    onPressed: () =>
+                        widget.onOpenDocuments(_searchController.text.trim()),
+                    child: const Text('Search Docs'),
                   ),
                   const SizedBox(width: 6),
                   SizedBox(
@@ -443,7 +411,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
   }
 
   Widget _buildRecentRecordsSection(BuildContext context) {
-    final recent = _records.where((r) => _sourceType == null || r.sourceType.toLowerCase() == _sourceType).take(5).toList();
+    final recent = _records.take(5).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -461,9 +429,6 @@ class _OverviewScreenState extends State<OverviewScreen> {
           ],
         ),
         const SizedBox(height: 8),
-        if (recent.isEmpty) const Padding(
-          padding: EdgeInsets.all(16), child: Text('No records of this type yet.'),
-        ),
         ...recent.map((record) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
