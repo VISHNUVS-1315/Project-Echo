@@ -245,7 +245,6 @@ class ApiService {
     } catch (e) {
       throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
     }
-    throw Exception('Failed to upload file: ${response.body}');
   }
 
   Future<AnswerResponse> askQuestion(QuestionRequest request) async {
