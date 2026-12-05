@@ -41,15 +41,18 @@ class ApiException implements Exception {
 }
 
 class ApiService {
-  final String baseUrl;
+  final String? _customBaseUrl;
   final http.Client _client;
   final Duration timeout;
+
+  String get baseUrl =>
+      (_customBaseUrl ?? AppConfig.baseUrl).replaceAll(RegExp(r'/+$'), '');
 
   ApiService({
     String? baseUrl,
     http.Client? client,
     this.timeout = const Duration(seconds: 25),
-  })  : baseUrl = (baseUrl ?? AppConfig.baseUrl).replaceAll(RegExp(r'/+$'), ''),
+  })  : _customBaseUrl = baseUrl,
         _client = client ?? http.Client();
 
   String _extractError(http.Response response, String fallback) {

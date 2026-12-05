@@ -11,6 +11,7 @@ class AppConfig {
       kIsWeb ? 'http://127.0.0.1:8000' : 'http://10.0.2.2:8000';
 
   static String? _runtimeBaseUrl;
+  static String _defaultBrain = 'auto';
 
   static String get baseUrl {
     if (_runtimeBaseUrl != null && _runtimeBaseUrl!.trim().isNotEmpty) {
@@ -26,6 +27,14 @@ class AppConfig {
     final trimmed = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     if (trimmed.isNotEmpty) {
       _runtimeBaseUrl = trimmed;
+    }
+  }
+
+  static String get defaultBrain => _defaultBrain;
+
+  static void setDefaultBrain(String brain) {
+    if (brain == 'auto' || brain == 'adaption_labs' || brain == 'gemini') {
+      _defaultBrain = brain;
     }
   }
 }

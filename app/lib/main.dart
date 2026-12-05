@@ -6,6 +6,7 @@ import 'package:project_echo/features/ask_echo/ask_echo_screen.dart';
 import 'package:project_echo/features/knowledge_library/knowledge_library_screen.dart';
 import 'package:project_echo/features/overview/overview_screen.dart';
 import 'package:project_echo/features/project_memory/project_memory_screen.dart';
+import 'package:project_echo/features/settings/settings_screen.dart';
 import 'package:project_echo/services/api_service.dart';
 
 void main() {
@@ -82,12 +83,34 @@ class _RecallShellState extends State<RecallShell> {
     });
   }
 
+  void _openAddKnowledge() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(
+            title: const Text('Add Knowledge'),
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1),
+              child: Divider(height: 1, color: AppColors.border),
+            ),
+          ),
+          body: SafeArea(
+            child: AddKnowledgeScreen(
+              apiService: widget.apiService,
+              onRecordSaved: _triggerRefresh,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   static const _destinations = [
     (label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
     (label: 'Library', icon: Icons.library_books_outlined, activeIcon: Icons.library_books),
     (label: 'Ask Recall', icon: Icons.chat_bubble_outline, activeIcon: Icons.chat_bubble),
     (label: 'Memory', icon: Icons.history_outlined, activeIcon: Icons.history),
-    (label: 'Add', icon: Icons.add_circle_outline, activeIcon: Icons.add_circle),
+    (label: 'Settings', icon: Icons.settings_outlined, activeIcon: Icons.settings),
   ];
 
   Widget _buildActiveScreen() {
@@ -98,7 +121,7 @@ class _RecallShellState extends State<RecallShell> {
           apiService: widget.apiService,
           onOpenDocuments: _openDocuments,
           onOpenAskRecall: (q) => _openAskRecall(q),
-          onOpenAddKnowledge: () => setState(() => _selectedIndex = 4),
+          onOpenAddKnowledge: _openAddKnowledge,
           onDataChanged: _triggerRefresh,
         );
       case 1:
@@ -107,7 +130,7 @@ class _RecallShellState extends State<RecallShell> {
           apiService: widget.apiService,
           initialQuery: _docSearchQuery,
           initialProject: _docProjectFilter,
-          onAddRecordTap: () => setState(() => _selectedIndex = 4),
+          onAddRecordTap: _openAddKnowledge,
         );
       case 2:
         return AskEchoScreen(
@@ -122,9 +145,10 @@ class _RecallShellState extends State<RecallShell> {
         );
       case 4:
       default:
-        return AddKnowledgeScreen(
+        return SettingsScreen(
           apiService: widget.apiService,
-          onRecordSaved: _triggerRefresh,
+          onSettingsChanged: _triggerRefresh,
+          onOpenAddKnowledge: _openAddKnowledge,
         );
     }
   }

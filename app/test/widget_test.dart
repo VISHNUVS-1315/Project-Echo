@@ -161,9 +161,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Project Memory'), findsWidgets);
 
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Add Knowledge'), findsOneWidget);
+    expect(find.text('AI Brain'), findsOneWidget);
+    expect(find.text('Backend Connection'), findsOneWidget);
 
     expect(tester.takeException(), isNull);
   });

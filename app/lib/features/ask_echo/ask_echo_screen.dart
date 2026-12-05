@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:project_echo/core/app_config.dart';
 import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/ask_echo/question_model.dart';
 import 'package:project_echo/services/api_service.dart';
@@ -39,6 +40,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedBrain = AppConfig.defaultBrain;
     if (widget.initialQuestion != null && widget.initialQuestion!.isNotEmpty) {
       _questionController.text = widget.initialQuestion!;
     }
