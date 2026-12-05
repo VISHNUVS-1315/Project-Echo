@@ -1,0 +1,43 @@
+name: Build Recall
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --platforms=android,windows .
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recall-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+      - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push'
+        with:
+          tag_name: v1.0.0
+          name: Recall v1.0.0
+          make_latest: true
+          files: build/app/outputs/flutter-apk/app-release.apk
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --platforms=android,windows .
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recall-windows-laptop
+          path: build/windows/x64/runner/Release/
+          retention-days: 30
