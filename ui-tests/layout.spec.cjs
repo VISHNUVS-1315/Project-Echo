@@ -4,7 +4,7 @@ async function mockApi(page,{empty=false,slow=false}={}){
  await page.route('https://recall-backend-gkfo.onrender.com/**',async route=>{
   const path=new URL(route.request().url()).pathname;
   if(slow)await new Promise(r=>setTimeout(r,2500));
-  let data=path==='/health'?{status:'healthy',records_count:empty?0:1}:path==='/records/'?(empty?[]:records):path.startsWith('/records/')?records[0]:path==='/projects/'?(empty?[]:[{name:records[0].project,record_count:1}]):path==='/timeline/'?(empty?[]:[{id:'t1',record_id:'r1',title:records[0].title,date:'2026-12-06',type:'decision',content:records[0].content,project:records[0].project}]):{};
+  let data=path==='/questions/'?{answer:'Battery budget is 3500 rupees.',references:[],search_only:true}:path==='/health'?{status:'healthy',records_count:empty?0:1}:path==='/records/'?(empty?[]:records):path.startsWith('/records/')?records[0]:path==='/projects/'?(empty?[]:[{name:records[0].project,record_count:1}]):path==='/timeline/'?(empty?[]:[{id:'t1',record_id:'r1',title:records[0].title,date:'2026-12-06',type:'decision',content:records[0].content,project:records[0].project}]):{};
   await route.fulfill({json:data});
  });
 }
@@ -31,4 +31,8 @@ test('Home renders during cold start and preserves unsent text',async({page})=>{
 });
 test('Profile, text size and AI preferences persist after reload',async({page})=>{
  await mockApi(page,{empty:true});await page.goto('/');await navigate(page,'settings');await page.getByLabel('Display name').fill('Vishnu');await page.getByRole('button',{name:'Save profile',exact:true}).click();await page.getByLabel('Text size').selectOption('1.15');await page.getByLabel('Default AI',{exact:true}).selectOption('gemini');await page.reload();await navigate(page,'settings');await expect(page.getByLabel('Display name')).toHaveValue('Vishnu');await expect(page.getByLabel('Text size')).toHaveValue('1.15');await expect(page.getByLabel('Default AI',{exact:true})).toHaveValue('gemini');await expect(page.locator('.profile strong')).toHaveText('Vishnu');
+});
+
+test('Sent questions clear the composer and retain the chosen project',async({page})=>{
+ await mockApi(page);await page.goto('/');await expect(page.locator('#page')).toContainText('Battery review');await navigate(page,'ask');await page.getByLabel('Ask in project').selectOption(records[0].project);await page.getByLabel('Message Recall').fill('Battery budget?');await page.getByRole('button',{name:'Send message',exact:true}).click();await expect(page.locator('.assistant')).toContainText('3500');await expect(page.getByLabel('Message Recall')).toHaveValue('');await expect(page.getByLabel('Ask in project')).toHaveValue(records[0].project);
 });
