@@ -14,11 +14,13 @@ class QuestionRequest {
   final String question;
   final String? project;
   final List<ChatMessage> history;
+  final String? aiProvider;
 
   QuestionRequest({
     required this.question,
     this.project,
     this.history = const [],
+    this.aiProvider,
   });
 
   Map<String, dynamic> toJson() {
@@ -26,6 +28,7 @@ class QuestionRequest {
       'question': question,
       'project': project,
       'history': history.map((m) => m.toJson()).toList(),
+      if (aiProvider != null && aiProvider != 'auto') 'ai_provider': aiProvider,
     };
   }
 }

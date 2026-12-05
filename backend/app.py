@@ -141,6 +141,7 @@ class QuestionRequest(BaseModel):
     question: str
     project: Optional[str] = None
     history: List[ChatMessage] = Field(default_factory=list)
+    ai_provider: Optional[str] = None
 
 
 class AnswerResponse(BaseModel):
@@ -324,6 +325,7 @@ async def health():
         "ai_configured": ai["configured"],
         "ai_provider": ai["provider"],
         "ai_model": ai["model"],
+        "available_providers": ai.get("available_providers", []),
         "records_count": count,
     }
 
@@ -515,7 +517,12 @@ async def ask_question(question_req: QuestionRequest):
         for p in passages
     ]
 
-    ai_answer, provider_used = await generate_grounded_answer(clean_q, passages, history=history_dicts)
+    ai_answer, provider_used = await generate_grounded_answer(
+        clean_q,
+        passages,
+        history=history_dicts,
+        requested_provider=question_req.ai_provider,
+    )
     if ai_answer is not None:
         lowered = ai_answer.lower()
         insufficient = any(

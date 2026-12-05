@@ -31,6 +31,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
   final List<_QaTurn> _turns = [];
   List<String> _projects = ['All Projects'];
   String _selectedProject = 'All Projects';
+  String _selectedBrain = 'auto';
   bool _isLoading = false;
   String? _error;
 
@@ -98,6 +99,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
           question: question,
           project: _selectedProject == 'All Projects' ? null : _selectedProject,
           history: history,
+          aiProvider: _selectedBrain,
         ),
       );
       if (!mounted) return;
@@ -196,7 +198,45 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
           children: [
             DropdownButtonHideUnderline(
               child: Container(
-                constraints: const BoxConstraints(maxWidth: 240),
+                constraints: const BoxConstraints(maxWidth: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceWhite,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: DropdownButton<String>(
+                  value: _selectedBrain,
+                  isDense: true,
+                  isExpanded: true,
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'auto',
+                      child: Text('Brain: Auto (Both)',
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                    DropdownMenuItem(
+                      value: 'adaption_labs',
+                      child: Text('Brain: Adaption Labs',
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                    DropdownMenuItem(
+                      value: 'gemini',
+                      child: Text('Brain: Gemini',
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _selectedBrain = value);
+                    }
+                  },
+                ),
+              ),
+            ),
+            DropdownButtonHideUnderline(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 200),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceWhite,
