@@ -100,8 +100,8 @@ function home(){
  out+='<div class="grid"><div class="card"><div class="label">Organizational memory</div><div class="number">'+(s.health&&s.health.records_count||s.records.length)+'</div><div class="meta">Preserved records</div></div><div class="card"><div class="label">Collections</div><div class="number">'+s.projects.length+'</div><div class="meta">Projects remembered</div></div><div class="card"><div class="label">AI Brain</div><div class="number" style="font-size:18px">'+esc(brainName(s.brain))+'</div><div class="meta">'+(s.health&&s.health.ai_configured?"Live AI available":"Search-only fallback")+'</div></div></div>';
  if(s.projects.length)out+='<h2 class="sectiontitle">Collections</h2><div class="grid">'+s.projects.map(function(p){var n=typeof p==="string"?p:p.name;return'<div class="panel"><strong>'+esc(n)+'</strong><div class="meta">'+esc(p.record_count||0)+' records</div></div>'}).join("")+'</div>';
  out+='<div class="head" style="margin-top:30px;margin-bottom:12px"><div><h1 style="font-size:18px;margin:0">Recent Records</h1><p class="meta">Your organization’s preserved knowledge.</p></div><button class="btn small" data-action="library">View all →</button></div>';
- out+=recent.length?'<div class="panel">'+recent.slice(0,5).map(function(r){return row(r,false)}).join("")+'</div>':empty(s.records.length?"No records of this type yet":"Your workspace is empty","Add a record or choose another file type.","Add Record","add");
- if(!s.records.length)out+='<div style="text-align:center;margin-top:10px"><button class="btn" data-action="demo">Import Sample Dataset</button></div>';
+ out+=s.loading?'<div class="empty" role="status">Loading your documents…</div>':recent.length?'<div class="panel">'+recent.slice(0,5).map(function(r){return row(r,false)}).join("")+'</div>':empty(s.records.length?"No records of this type yet":"Your workspace is empty","Add a record or choose another file type.","Add Record","add");
+ if(!s.loading&&!s.records.length)out+='<div style="text-align:center;margin-top:10px"><button class="btn" data-action="demo">Import Sample Dataset</button></div>';
  return'<div class="page">'+out+'</div>'
 }
 function library(){
