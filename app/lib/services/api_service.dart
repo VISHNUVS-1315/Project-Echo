@@ -1,133 +1,349 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
-import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
+import 'package:project_echo/core/app_config.dart';
 import 'package:project_echo/features/ask_echo/question_model.dart';
+import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
 import 'package:project_echo/features/project_memory/timeline_model.dart';
+
+class HealthStatus {
+  final bool healthy;
+  final bool aiConfigured;
+  final String aiProvider;
+  final String? aiModel;
+  final int recordsCount;
+
+  HealthStatus({
+    required this.healthy,
+    required this.aiConfigured,
+    required this.aiProvider,
+    this.aiModel,
+    required this.recordsCount,
+  });
+
+  factory HealthStatus.offline() => HealthStatus(
+        healthy: false,
+        aiConfigured: false,
+        aiProvider: 'offline',
+        recordsCount: 0,
+      );
+}
+
+class ApiException implements Exception {
+  final String message;
+  final int? statusCode;
+
+  ApiException(this.message, {this.statusCode});
+
+  @override
+  String toString() => message;
+}
 
 class ApiService {
   final String baseUrl;
+  final http.Client _client;
+  final Duration timeout;
 
-  ApiService({String baseUrl = 'http://10.0.2.2:8000'})
-      : baseUrl = baseUrl;
+  ApiService({
+    String? baseUrl,
+    http.Client? client,
+    this.timeout = const Duration(seconds: 25),
+  })  : baseUrl = (baseUrl ?? AppConfig.baseUrl).replaceAll(RegExp(r'/+$'), ''),
+        _client = client ?? http.Client();
 
-  /// Health check
-  Future<bool> checkHealth() async {
+  String _extractError(http.Response response, String fallback) {
     try {
-      final response = await http.get(
-        Uri.parse('$baseUrl/health'),
-      );
-      return response.statusCode == 200;
-    } catch (e) {
-      return false;
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map && decoded['detail'] != null) {
+        return decoded['detail'].toString();
+      }
+    } catch (_) {}
+    return '$fallback (HTTP ${response.statusCode})';
+  }
+
+  Future<HealthStatus> checkHealthStatus() async {
+    try {
+      final response = await _client
+          .get(Uri.parse('$baseUrl/health'))
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return HealthStatus(
+          healthy: data['status'] == 'healthy',
+          aiConfigured: (data['ai_configured'] as bool?) ?? false,
+          aiProvider: (data['ai_provider'] as String?) ?? 'search_only',
+          aiModel: data['ai_model'] as String?,
+          recordsCount: (data['records_count'] as num?)?.toInt() ?? 0,
+        );
+      }
+      return HealthStatus.offline();
+    } catch (_) {
+      return HealthStatus.offline();
     }
   }
 
-  /// Knowledge Library - List records
+  Future<bool> checkHealth() async {
+    final status = await checkHealthStatus();
+    return status.healthy;
+  }
+
+  Future<List<ProjectSummary>> listProjects() async {
+    try {
+      final response =
+          await _client.get(Uri.parse('$baseUrl/projects/')).timeout(timeout);
+      if (response.statusCode == 200) {
+        final list = jsonDecode(response.body) as List<dynamic>;
+        return list
+            .map((j) => ProjectSummary.fromJson(j as Map<String, dynamic>))
+            .toList();
+      }
+      throw ApiException(_extractError(response, 'Failed to load projects'),
+          statusCode: response.statusCode);
+    } on TimeoutException {
+      throw ApiException('Request timed out while connecting to $baseUrl');
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
+    }
+  }
+
   Future<List<KnowledgeRecord>> listRecords({
     String? project,
+    String? query,
+    String? sourceType,
   }) async {
-    final uri = Uri.parse('$baseUrl/records/');
-    final response = await http.get(uri);
+    final params = <String, String>{};
+    if (project != null && project.trim().isNotEmpty) {
+      params['project'] = project.trim();
+    }
+    if (query != null && query.trim().isNotEmpty) {
+      params['q'] = query.trim();
+    }
+    if (sourceType != null && sourceType.trim().isNotEmpty) {
+      params['source_type'] = sourceType.trim();
+    }
+    final uri = Uri.parse('$baseUrl/records/')
+        .replace(queryParameters: params.isEmpty ? null : params);
 
-    if (response.statusCode == 200) {
-      final List<dynamic> jsonList = jsonDecode(response.body);
-      return jsonList.map((json) => KnowledgeRecord.fromJson(json)).toList();
-    } else {
-      throw Exception('Failed to load records: ${response.statusCode}');
+    try {
+      final response = await _client.get(uri).timeout(timeout);
+      if (response.statusCode == 200) {
+        final List<dynamic> jsonList = jsonDecode(response.body);
+        return jsonList
+            .map((json) =>
+                KnowledgeRecord.fromJson(json as Map<String, dynamic>))
+            .toList();
+      }
+      throw ApiException(_extractError(response, 'Failed to load records'),
+          statusCode: response.statusCode);
+    } on TimeoutException {
+      throw ApiException('Request timed out while loading records');
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
     }
   }
 
-  /// Knowledge Library - Create record
-  Future<KnowledgeRecord> createRecord(KnowledgeRecord record) async {
-    final uri = Uri.parse('$baseUrl/records/');
-    final response = await http.post(
-      uri,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(record.toJson()),
-    );
-
-    if (response.statusCode == 201) {
-      return KnowledgeRecord.fromJson(jsonDecode(response.body));
-    } else {
-      throw Exception('Failed to create record: ${response.body}');
+  Future<KnowledgeRecord> getRecord(String recordId) async {
+    try {
+      final response = await _client
+          .get(Uri.parse('$baseUrl/records/$recordId'))
+          .timeout(timeout);
+      if (response.statusCode == 200) {
+        return KnowledgeRecord.fromJson(
+            jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException(_extractError(response, 'Record not found'),
+          statusCode: response.statusCode);
+    } on TimeoutException {
+      throw ApiException('Request timed out while loading record');
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
     }
   }
 
-  /// Ask Echo - Ask a question
-  Future<AnswerResponse> askQuestion(QuestionRequest request) async {
-    final uri = Uri.parse('$baseUrl/questions/');
-    final response = await http.post(
-      uri,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(request.toJson()),
-    );
-
-    if (response.statusCode == 200) {
-      return AnswerResponse.fromJson(jsonDecode(response.body));
-    } else {
-      throw Exception('Failed to get answer: ${response.body}');
-    }
-  }
-
-  /// Project Memory - List timeline
-  Future<List<TimelineEntry>> listTimeline({
+  Future<KnowledgeRecord> createRecord({
+    required String title,
+    required String content,
+    String sourceType = 'note',
     String? project,
+    String? dateRecorded,
+    String entryType = 'update',
   }) async {
-    final uri = Uri.parse('$baseUrl/timeline/');
-    final response = await http.get(uri);
+    final uri = Uri.parse('$baseUrl/records/');
+    try {
+      final response = await _client
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'title': title,
+              'content': content,
+              'source_type': sourceType,
+              'project': project,
+              'date_recorded': dateRecorded,
+              'entry_type': entryType,
+            }),
+          )
+          .timeout(timeout);
 
-    if (response.statusCode == 200) {
-      final List<dynamic> jsonList = jsonDecode(response.body);
-      return jsonList.map((json) => TimelineEntry.fromJson(json)).toList();
-    } else {
-      throw Exception('Failed to load timeline: ${response.statusCode}');
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return KnowledgeRecord.fromJson(
+            jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException(_extractError(response, 'Failed to create record'),
+          statusCode: response.statusCode);
+    } on TimeoutException {
+      throw ApiException('Request timed out while saving record');
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
     }
   }
 
-  /// Project Memory - Add timeline entry
-  Future<TimelineEntry> addTimelineEntry(TimelineEntry entry) async {
-    final uri = Uri.parse('$baseUrl/timeline/');
-    final response = await http.post(
-      uri,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode(entry.toJson()),
-    );
-
-    if (response.statusCode == 201) {
-      return TimelineEntry.fromJson(jsonDecode(response.body));
-    } else {
-      throw Exception('Failed to add timeline entry: ${response.body}');
-    }
-  }
-
-  /// Upload file
   Future<KnowledgeRecord> uploadFile({
     required String title,
-    required List<int> bytes,
-    required String sourceType,
+    required Uint8List bytes,
+    required String filename,
     String? project,
+    String? dateRecorded,
+    String entryType = 'update',
   }) async {
     final uri = Uri.parse('$baseUrl/upload/');
-
-    final String fileString = String.fromCharCodes(bytes);
-
     final request = http.MultipartRequest('POST', uri);
     request.fields['title'] = title;
-    if (project != null) {
-      request.fields['project'] = project;
+    if (project != null && project.trim().isNotEmpty) {
+      request.fields['project'] = project.trim();
     }
-    request.fields['source_type'] = sourceType;
+    if (dateRecorded != null && dateRecorded.trim().isNotEmpty) {
+      request.fields['date_recorded'] = dateRecorded.trim();
+    }
+    request.fields['entry_type'] = entryType;
+    request.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: filename),
+    );
 
-    request.fields['file_content'] = fileString;
-    request.fields['filename'] = 'upload${DateTime.now().millisecond}.${sourceType == 'pdf' ? 'pdf' : 'txt'}';
+    try {
+      final streamed = await _client.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return KnowledgeRecord.fromJson(
+            jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException(_extractError(response, 'Failed to upload file'),
+          statusCode: response.statusCode);
+    } on TimeoutException {
+      throw ApiException('File upload timed out');
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
+    }
+  }
 
-    final response = await request.send();
-    final responseStream = await http.Response.fromStream(response);
+  Future<AnswerResponse> askQuestion(QuestionRequest request) async {
+    final uri = Uri.parse('$baseUrl/questions/');
+    try {
+      final response = await _client
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(request.toJson()),
+          )
+          .timeout(const Duration(seconds: 35));
 
-    if (response.statusCode == 201) {
-      return KnowledgeRecord.fromJson(jsonDecode(responseStream.body));
-    } else {
-      throw Exception('Failed to upload file: ${responseStream.body}');
+      if (response.statusCode == 200) {
+        return AnswerResponse.fromJson(
+            jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException(_extractError(response, 'Failed to get answer'),
+          statusCode: response.statusCode);
+    } on TimeoutException {
+      throw ApiException('Question request timed out');
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
+    }
+  }
+
+  Future<List<TimelineEntry>> listTimeline({String? project}) async {
+    final params = <String, String>{};
+    if (project != null && project.trim().isNotEmpty) {
+      params['project'] = project.trim();
+    }
+    final uri = Uri.parse('$baseUrl/timeline/')
+        .replace(queryParameters: params.isEmpty ? null : params);
+
+    try {
+      final response = await _client.get(uri).timeout(timeout);
+      if (response.statusCode == 200) {
+        final List<dynamic> jsonList = jsonDecode(response.body);
+        return jsonList
+            .map((json) => TimelineEntry.fromJson(json as Map<String, dynamic>))
+            .toList();
+      }
+      throw ApiException(_extractError(response, 'Failed to load timeline'),
+          statusCode: response.statusCode);
+    } on TimeoutException {
+      throw ApiException('Request timed out while loading timeline');
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
+    }
+  }
+
+  Future<TimelineEntry> addTimelineEntry(TimelineEntry entry) async {
+    final uri = Uri.parse('$baseUrl/timeline/');
+    try {
+      final response = await _client
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(entry.toJson()),
+          )
+          .timeout(timeout);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return TimelineEntry.fromJson(
+            jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException(
+          _extractError(response, 'Failed to add timeline entry'),
+          statusCode: response.statusCode);
+    } on TimeoutException {
+      throw ApiException('Request timed out while saving timeline entry');
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
+    }
+  }
+
+  Future<int> importDemoDataset() async {
+    try {
+      final response = await _client
+          .post(Uri.parse('$baseUrl/demo/import'))
+          .timeout(timeout);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return (data['imported'] as num?)?.toInt() ?? 0;
+      }
+      throw ApiException(_extractError(response, 'Failed to import demo data'),
+          statusCode: response.statusCode);
+    } on TimeoutException {
+      throw ApiException('Demo import timed out');
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('Cannot reach Recall backend at $baseUrl: $e');
     }
   }
 }

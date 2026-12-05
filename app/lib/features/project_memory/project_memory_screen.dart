@@ -1,44 +1,67 @@
 import 'package:flutter/material.dart';
+import 'package:project_echo/core/app_theme.dart';
+import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
 import 'package:project_echo/features/project_memory/timeline_model.dart';
 import 'package:project_echo/services/api_service.dart';
+import 'package:project_echo/widgets/record_detail_dialog.dart';
 
 class ProjectMemoryScreen extends StatefulWidget {
-  const ProjectMemoryScreen({super.key});
+  final ApiService apiService;
+
+  const ProjectMemoryScreen({super.key, required this.apiService});
 
   @override
   State<ProjectMemoryScreen> createState() => _ProjectMemoryScreenState();
 }
 
 class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
-  late ApiService _apiService;
+  final TextEditingController _searchController = TextEditingController();
   List<TimelineEntry> _timeline = [];
+  List<String> _projects = ['All Projects'];
+  String _selectedProject = 'All Projects';
   bool _isLoading = true;
   String? _error;
-  String? _selectedProject;
-  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  String _newEntryDate = '';
 
   @override
   void initState() {
     super.initState();
-    _apiService = ApiService();
     _loadTimeline();
   }
 
-  Future<void> _loadTimeline({String? project}) async {
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadTimeline() async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
-
     try {
-      final entries = await _apiService.listTimeline(project: project);
+      final results = await Future.wait([
+        widget.apiService.listProjects(),
+        widget.apiService.listTimeline(
+          project: _selectedProject == 'All Projects' ? null : _selectedProject,
+        ),
+      ]);
+      if (!mounted) return;
+      final projSummaries = results[0] as List<ProjectSummary>;
       setState(() {
-        _timeline = entries;
+        _projects = [
+          'All Projects',
+          ...projSummaries.map((p) => p.name),
+        ];
+        if (!_projects.contains(_selectedProject)) {
+          _selectedProject = 'All Projects';
+        }
+        _timeline = results[1] as List<TimelineEntry>;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -46,282 +69,443 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
     }
   }
 
-  void _deleteTimelineEntry(TimelineEntry entry) {
-    // TODO: Implement delete
+  Future<void> _showAddTimelineDialog() async {
+    final titleController = TextEditingController();
+    final contentController = TextEditingController();
+    final projectController = TextEditingController(
+      text: _selectedProject == 'All Projects' ? '' : _selectedProject,
+    );
+    String selectedType = 'decision';
+    String selectedDate = DateTime.now().toIso8601String().split('T').first;
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return Dialog(
+              backgroundColor: AppColors.surfaceWhite,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: AppColors.border),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Add Memory Entry',
+                          style: Theme.of(ctx).textTheme.titleLarge),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: titleController,
+                        decoration: const InputDecoration(labelText: 'Title'),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedType,
+                        decoration: const InputDecoration(labelText: 'Type'),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'decision', child: Text('Decision')),
+                          DropdownMenuItem(
+                              value: 'meeting', child: Text('Meeting')),
+                          DropdownMenuItem(
+                              value: 'update', child: Text('Update')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            setDialogState(() => selectedType = v);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: projectController,
+                        decoration: const InputDecoration(
+                            labelText: 'Project (optional)'),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: DateTime.now(),
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                          );
+                          if (picked != null) {
+                            setDialogState(() {
+                              selectedDate =
+                                  '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                            });
+                          }
+                        },
+                        icon: const Icon(Icons.calendar_today, size: 16),
+                        label: Text('Date: $selectedDate'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: contentController,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Summary / Notes',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: saving
+                                ? null
+                                : () => Navigator.of(dialogCtx).pop(),
+                            child: const Text('Cancel'),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: saving
+                                ? null
+                                : () async {
+                                    if (titleController.text.trim().isEmpty) {
+                                      return;
+                                    }
+                                    setDialogState(() => saving = true);
+                                    try {
+                                      await widget.apiService.addTimelineEntry(
+                                        TimelineEntry(
+                                          id: '',
+                                          recordId: '',
+                                          title: titleController.text.trim(),
+                                          date: selectedDate,
+                                          type: selectedType,
+                                          content: contentController.text
+                                                  .trim()
+                                                  .isNotEmpty
+                                              ? contentController.text.trim()
+                                              : null,
+                                          project: projectController.text
+                                                  .trim()
+                                                  .isNotEmpty
+                                              ? projectController.text.trim()
+                                              : null,
+                                        ),
+                                      );
+                                      if (dialogCtx.mounted) {
+                                        Navigator.of(dialogCtx).pop();
+                                      }
+                                      await _loadTimeline();
+                                    } catch (e) {
+                                      setDialogState(() => saving = false);
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(content: Text('Error: $e')),
+                                        );
+                                      }
+                                    }
+                                  },
+                            child: saving
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text('Save'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    titleController.dispose();
+    contentController.dispose();
+    projectController.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Project Memory'),
-        actions: [
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              setState(() {
-                _selectedProject = value;
-                _loadTimeline(project: value);
-              });
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: '',
-                child: Text('All Projects'),
-              ),
-              ..._timeline.map((entry) => PopupMenuItem(
-                      value: entry.project ?? 'Uncategorized',
-                      child: Text(entry.project ?? 'Uncategorized'),
-                    )),
-            ],
-          ),
-        ],
-      ),
-      body: _buildBody(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _addTimelineEntry,
-        tooltip: 'Add Entry',
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
+    final filtered = _timeline.where((entry) {
+      if (_searchQuery.isEmpty) return true;
+      final q = _searchQuery.toLowerCase();
+      return entry.title.toLowerCase().contains(q) ||
+          (entry.content ?? '').toLowerCase().contains(q) ||
+          (entry.project ?? '').toLowerCase().contains(q);
+    }).toList();
 
-  Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, size: 64, color: Colors.red),
-            SizedBox(height: 16),
-            Text('Error occurred'),
-            SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadTimeline,
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_timeline.isEmpty) {
-      return _buildEmptyState();
-    }
-
-    return Column(
-      children: [
-        // Search bar
-        Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              hintText: 'Search timeline...',
-              prefixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            onChanged: (value) {
-              setState(() {
-                _searchQuery = value;
-              });
-            },
-          ),
-        ),
-
-        // Timeline list
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(8),
-            itemCount: _timeline.length,
-            itemBuilder: (context, index) {
-              final entry = _timeline[index];
-              return _buildTimelineEntry(entry);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: const [
-          Icon(Icons.calendar_today_outlined, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text(
-            'No timeline entries yet',
-            style: TextStyle(fontSize: 18, color: Colors.grey),
-          ),
-          SizedBox(height: 8),
-          Text(
-            'Add entries via the FAB or when new records are saved',
-            style: TextStyle(fontSize: 14, color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTimelineEntry(TimelineEntry entry) {
-    final isSearchMatch = _searchQuery.isEmpty ||
-        entry.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-        (entry.content ?? '').toLowerCase().contains(_searchQuery.toLowerCase());
-
-    if (!isSearchMatch) {
-      return const SizedBox.shrink();
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        title: Text(entry.title),
-        subtitle: Text(
-          '${entry.date} • ${entry.type}',
-          style: const TextStyle(fontSize: 12, color: Colors.grey),
-        ),
-        trailing: const Icon(Icons.arrow_forward_ios,
-            size: 16),
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Timeline entry added'),
-              duration: Duration(seconds: 1),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _addTimelineEntry() async {
-    final titleController = TextEditingController();
-    final contentController = TextEditingController();
-    String selectedType = 'update';
-    String? newDate;
-
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add Timeline Entry'),
-        content: SingleChildScrollView(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1040),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
-                controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Title',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: selectedType,
-                decoration: const InputDecoration(
-                  labelText: 'Type',
-                  border: OutlineInputBorder(),
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'decision',
-                    child: Text('Decision'),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Project Memory',
+                          style: Theme.of(context).textTheme.headlineSmall),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Dated timeline of decisions, meetings, and updates.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                   ),
-                  DropdownMenuItem(
-                    value: 'meeting',
-                    child: Text('Meeting'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'update',
-                    child: Text('Update'),
+                  ElevatedButton.icon(
+                    onPressed: _showAddTimelineDialog,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add Entry'),
                   ),
                 ],
-                onChanged: (value) {
-                  setState(() {
-                    selectedType = value ?? 'update';
-                  });
-                },
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: contentController,
-                decoration: const InputDecoration(
-                  labelText: 'Content (optional)',
-                  border: OutlineInputBorder(),
-                  alignLabelWithHint: true,
+              const SizedBox(height: 14),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 280,
+                        child: TextField(
+                          controller: _searchController,
+                          decoration: const InputDecoration(
+                            hintText: 'Filter timeline...',
+                            prefixIcon: Icon(Icons.search,
+                                color: AppColors.secondaryText),
+                          ),
+                          onChanged: (v) =>
+                              setState(() => _searchQuery = v.trim()),
+                        ),
+                      ),
+                      if (_projects.length > 1)
+                        DropdownButtonHideUnderline(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: AppColors.border),
+                              borderRadius: BorderRadius.circular(8),
+                              color: AppColors.surfaceWhite,
+                            ),
+                            child: DropdownButton<String>(
+                              value: _selectedProject,
+                              isDense: true,
+                              items: _projects
+                                  .map((p) => DropdownMenuItem(
+                                      value: p, child: Text(p)))
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value == null) return;
+                                setState(() => _selectedProject = value);
+                                _loadTimeline();
+                              },
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                maxLines: 3,
               ),
-              const SizedBox(height: 12),
-              ListTile(
-                title: const Text('Date'),
-                trailing: Text(
-                  newDate ?? 'Not set',
-                ),
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime.now(),
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
-                  );
-                  if (picked != null) {
-                    setState(() {
-                      newDate = '${picked.year}-${picked.month}-${picked.day}';
-                    });
-                  }
-                },
+              const SizedBox(height: 16),
+              Expanded(
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _error != null
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.error_outline,
+                                    size: 48, color: AppColors.errorRed),
+                                const SizedBox(height: 12),
+                                Text(_error!, textAlign: TextAlign.center),
+                                const SizedBox(height: 12),
+                                ElevatedButton(
+                                  onPressed: _loadTimeline,
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          )
+                        : filtered.isEmpty
+                            ? Center(
+                                child: Text(
+                                  'No dated memory entries yet.',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              )
+                            : RefreshIndicator(
+                                onRefresh: _loadTimeline,
+                                child: ListView.separated(
+                                  itemCount: filtered.length,
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(height: 10),
+                                  itemBuilder: (context, index) {
+                                    final entry = filtered[index];
+                                    return Card(
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(12),
+                                        onTap: entry.recordId.isEmpty
+                                            ? null
+                                            : () => showOriginalRecordDialog(
+                                                  context,
+                                                  apiService: widget.apiService,
+                                                  recordId: entry.recordId,
+                                                ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(16),
+                                          child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Container(
+                                                width: 10,
+                                                height: 10,
+                                                margin: const EdgeInsets.only(
+                                                    top: 6),
+                                                decoration: BoxDecoration(
+                                                  color: _typeColor(entry.type),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 14),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Wrap(
+                                                      spacing: 8,
+                                                      runSpacing: 4,
+                                                      crossAxisAlignment:
+                                                          WrapCrossAlignment
+                                                              .center,
+                                                      children: [
+                                                        Container(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                                  horizontal: 8,
+                                                                  vertical: 2),
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: AppColors
+                                                                .paleBlue,
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        6),
+                                                          ),
+                                                          child: Text(
+                                                            entry.type
+                                                                .toUpperCase(),
+                                                            style:
+                                                                const TextStyle(
+                                                              fontSize: 11,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                              color: AppColors
+                                                                  .primaryBlue,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        Text(
+                                                          entry.date,
+                                                          style: Theme.of(
+                                                                  context)
+                                                              .textTheme
+                                                              .bodySmall,
+                                                        ),
+                                                        if (entry.project !=
+                                                            null)
+                                                          Text(
+                                                            '• ${entry.project}',
+                                                            style: Theme.of(
+                                                                    context)
+                                                                .textTheme
+                                                                .bodySmall,
+                                                          ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 6),
+                                                    Text(
+                                                      entry.title,
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .titleMedium,
+                                                    ),
+                                                    if (entry.content != null &&
+                                                        entry.content!
+                                                            .isNotEmpty) ...[
+                                                      const SizedBox(height: 4),
+                                                      Text(
+                                                        entry.content!,
+                                                        maxLines: 3,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .bodySmall
+                                                            ?.copyWith(
+                                                                fontSize: 13),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              ),
+                                              const Icon(Icons.chevron_right,
+                                                  color:
+                                                      AppColors.secondaryText),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
               ),
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newEntry = TimelineEntry(
-                id: DateTime.now().millisecond.toString(),
-                recordId: '',
-                title: titleController.text,
-                date: newDate ?? '',
-                type: selectedType,
-                content: contentController.text.isNotEmpty
-                    ? contentController.text
-                    : null,
-                project: _selectedProject,
-              );
-
-              try {
-                // Add via API
-                final added = await _apiService.addTimelineEntry(newEntry);
-                _loadTimeline();
-                if (mounted) {
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Timeline entry added')),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
       ),
     );
+  }
+
+  Color _typeColor(String type) {
+    switch (type.toLowerCase()) {
+      case 'decision':
+        return AppColors.primaryBlue;
+      case 'meeting':
+        return AppColors.successGreen;
+      default:
+        return AppColors.warningAmber;
+    }
   }
 }

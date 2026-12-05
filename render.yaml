@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: recall-project-echo-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ECHO_DB_PATH
+        value: /var/data/echo.db
+      - key: ECHO_UPLOAD_DIR
+        value: /var/data/uploads
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: AI_PROVIDER
+        value: auto
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ADAPTATION_LABS_API_KEY
+        sync: false
+      - key: ADAPTATION_LABS_BASE_URL
+        sync: false
+      - key: ADAPTATION_LABS_MODEL
+        sync: false
+    disk:
+      name: recall-data
+      mountPath: /var/data
+      sizeGB: 1

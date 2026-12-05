@@ -1,0 +1,23 @@
+# Python & Backend
+backend/venv/
+backend/.env
+backend/database/*.db
+backend/database/*.db-journal
+backend/uploads/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Flutter & Android
+app/build/
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/android/key.properties
+*.jks
+*.keystore
+*.p12
+
+# OS / IDE
+.DS_Store
+Thumbs.db

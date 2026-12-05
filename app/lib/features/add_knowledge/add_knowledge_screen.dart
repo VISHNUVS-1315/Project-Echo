@@ -1,0 +1,417 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:project_echo/core/app_theme.dart';
+import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
+import 'package:project_echo/services/api_service.dart';
+import 'package:project_echo/widgets/record_detail_dialog.dart';
+
+class AddKnowledgeScreen extends StatefulWidget {
+  final ApiService apiService;
+  final VoidCallback onRecordSaved;
+
+  const AddKnowledgeScreen({
+    super.key,
+    required this.apiService,
+    required this.onRecordSaved,
+  });
+
+  @override
+  State<AddKnowledgeScreen> createState() => _AddKnowledgeScreenState();
+}
+
+class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
+  final _titleController = TextEditingController();
+  final _projectController = TextEditingController();
+  final _contentController = TextEditingController();
+
+  bool _isUploadMode = false;
+  String _entryType = 'update';
+  String _dateRecorded = DateTime.now().toIso8601String().split('T').first;
+  String? _selectedFilename;
+  Uint8List? _selectedFileBytes;
+  bool _submitting = false;
+  String? _error;
+  KnowledgeRecord? _lastSaved;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _projectController.dispose();
+    _contentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['txt', 'pdf'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.first;
+      if (file.bytes == null) {
+        setState(() => _error = 'Could not read selected file bytes.');
+        return;
+      }
+      setState(() {
+        _error = null;
+        _selectedFilename = file.name;
+        _selectedFileBytes = file.bytes;
+        if (_titleController.text.trim().isEmpty) {
+          _titleController.text =
+              file.name.replaceAll(RegExp(r'\.(txt|pdf)$', caseSensitive: false), '');
+        }
+      });
+    } catch (e) {
+      setState(() => _error = 'File picker error: $e');
+    }
+  }
+
+  Future<void> _submit() async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = 'Please enter a title.');
+      return;
+    }
+
+    if (!_isUploadMode && _contentController.text.trim().isEmpty) {
+      setState(() => _error = 'Please enter note content.');
+      return;
+    }
+    if (_isUploadMode && (_selectedFileBytes == null || _selectedFilename == null)) {
+      setState(() => _error = 'Please select a .txt or .pdf file.');
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    try {
+      final KnowledgeRecord saved;
+      final project = _projectController.text.trim().isEmpty
+          ? null
+          : _projectController.text.trim();
+
+      if (_isUploadMode) {
+        saved = await widget.apiService.uploadFile(
+          title: title,
+          bytes: _selectedFileBytes!,
+          filename: _selectedFilename!,
+          project: project,
+          dateRecorded: _dateRecorded,
+          entryType: _entryType,
+        );
+      } else {
+        saved = await widget.apiService.createRecord(
+          title: title,
+          content: _contentController.text.trim(),
+          sourceType: 'note',
+          project: project,
+          dateRecorded: _dateRecorded,
+          entryType: _entryType,
+        );
+      }
+
+      if (!mounted) return;
+      _titleController.clear();
+      _contentController.clear();
+      setState(() {
+        _submitting = false;
+        _selectedFilename = null;
+        _selectedFileBytes = null;
+        _lastSaved = saved;
+      });
+      widget.onRecordSaved();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Record saved to organizational memory.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Add Knowledge',
+                    style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 4),
+                Text(
+                  'Preserve project notes, decisions, or upload TXT and text-based PDF files.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: const Text('Write Note'),
+                              selected: !_isUploadMode,
+                              onSelected: (_) =>
+                                  setState(() => _isUploadMode = false),
+                            ),
+                            ChoiceChip(
+                              label: const Text('Upload TXT / PDF'),
+                              selected: _isUploadMode,
+                              onSelected: (_) =>
+                                  setState(() => _isUploadMode = true),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _titleController,
+                          decoration: const InputDecoration(
+                            labelText: 'Title',
+                            hintText:
+                                'e.g. Meeting Decision - Q1 Architecture',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final narrow = constraints.maxWidth < 500;
+                            final projectField = TextField(
+                              controller: _projectController,
+                              decoration: const InputDecoration(
+                                labelText: 'Project (optional)',
+                                hintText: 'e.g. Project Mercury',
+                              ),
+                            );
+                            final typeField = DropdownButtonFormField<String>(
+                              initialValue: _entryType,
+                              decoration: const InputDecoration(
+                                  labelText: 'Memory Type'),
+                              items: const [
+                                DropdownMenuItem(
+                                    value: 'update', child: Text('Update')),
+                                DropdownMenuItem(
+                                    value: 'decision', child: Text('Decision')),
+                                DropdownMenuItem(
+                                    value: 'meeting', child: Text('Meeting')),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _entryType = v);
+                                }
+                              },
+                            );
+                            if (narrow) {
+                              return Column(
+                                children: [
+                                  projectField,
+                                  const SizedBox(height: 12),
+                                  typeField,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: projectField),
+                                const SizedBox(width: 12),
+                                Expanded(child: typeField),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: DateTime.now(),
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(2100),
+                              );
+                              if (picked != null) {
+                                setState(() {
+                                  _dateRecorded =
+                                      '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                                });
+                              }
+                            },
+                            icon: const Icon(Icons.calendar_today, size: 16),
+                            label: Text('Date Recorded: $_dateRecorded'),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        if (!_isUploadMode)
+                          TextField(
+                            controller: _contentController,
+                            maxLines: 6,
+                            decoration: const InputDecoration(
+                              labelText: 'Content',
+                              hintText:
+                                  'Paste meeting notes, technical decisions, or issue postmortem...',
+                              alignLabelWithHint: true,
+                            ),
+                          )
+                        else
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: AppColors.canvasBackground,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              children: [
+                                const Icon(Icons.upload_file_outlined,
+                                    size: 32, color: AppColors.primaryBlue),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _selectedFilename ??
+                                      'Choose a UTF-8 .txt or text-based .pdf file',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: _pickFile,
+                                  icon: const Icon(Icons.attach_file, size: 18),
+                                  label: const Text('Select File'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            _error!,
+                            style: const TextStyle(
+                                color: AppColors.errorRed, fontSize: 13),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: _submitting ? null : _submit,
+                          icon: _submitting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(Icons.save_outlined, size: 18),
+                          label: Text(_isUploadMode
+                              ? 'Upload & Preserve'
+                              : 'Save Record'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_lastSaved != null &&
+                    _lastSaved!.forgottenKnowledge.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  _buildForgottenKnowledgeCard(context, _lastSaved!),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildForgottenKnowledgeCard(
+      BuildContext context, KnowledgeRecord saved) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.paleBlue,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.lightbulb_outline,
+                  color: AppColors.primaryBlue, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'Forgotten Knowledge Discovered',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(color: AppColors.primaryBlue),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Relevant historical records found while preserving "${saved.title}":',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          ...saved.forgottenKnowledge.map((item) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.title,
+                            style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.relevanceReason,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: AppColors.primaryBlue),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.snippet,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: () => showOriginalRecordDialog(
+                            context,
+                            apiService: widget.apiService,
+                            recordId: item.recordId,
+                          ),
+                          child: const Text('View Original Source'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )),
+        ],
+      ),
+    );
+  }
+}

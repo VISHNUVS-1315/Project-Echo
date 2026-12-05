@@ -1,53 +1,93 @@
 import 'package:flutter/material.dart';
+import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/ask_echo/question_model.dart';
 import 'package:project_echo/services/api_service.dart';
+import 'package:project_echo/widgets/record_detail_dialog.dart';
+
+class _QaTurn {
+  final String question;
+  final AnswerResponse response;
+
+  _QaTurn({required this.question, required this.response});
+}
 
 class AskEchoScreen extends StatefulWidget {
-  const AskEchoScreen({super.key});
+  final ApiService apiService;
+  final String? initialQuestion;
+
+  const AskEchoScreen({
+    super.key,
+    required this.apiService,
+    this.initialQuestion,
+  });
 
   @override
   State<AskEchoScreen> createState() => _AskEchoScreenState();
 }
 
 class _AskEchoScreenState extends State<AskEchoScreen> {
-  late ApiService _apiService;
+  final TextEditingController _questionController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  final List<_QaTurn> _turns = [];
+  List<String> _projects = ['All Projects'];
+  String _selectedProject = 'All Projects';
   bool _isLoading = false;
   String? _error;
-  final TextEditingController _questionController = TextEditingController();
-  String _selectedProject = '';
-  List<String> _projects = [];
-  String? _currentProject;
 
   @override
   void initState() {
     super.initState();
-    _apiService = ApiService();
+    if (widget.initialQuestion != null && widget.initialQuestion!.isNotEmpty) {
+      _questionController.text = widget.initialQuestion!;
+    }
     _loadProjects();
+  }
+
+  @override
+  void didUpdateWidget(covariant AskEchoScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialQuestion != oldWidget.initialQuestion &&
+        widget.initialQuestion != null &&
+        widget.initialQuestion!.isNotEmpty) {
+      _questionController.text = widget.initialQuestion!;
+    }
+  }
+
+  @override
+  void dispose() {
+    _questionController.dispose();
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadProjects() async {
     try {
-      final records = await _apiService.listRecords();
-      final projects = <String>[];
-      for (var record in records) {
-        if (record.project != null) {
-          projects.add(record.project!);
+      final summaries = await widget.apiService.listProjects();
+      if (!mounted) return;
+      final names = summaries
+          .map((p) => p.name)
+          .where((n) => n != 'Uncategorized')
+          .toList();
+      setState(() {
+        _projects = ['All Projects', ...names];
+        if (!_projects.contains(_selectedProject)) {
+          _selectedProject = 'All Projects';
         }
-      }
-      setState(() {
-        _projects = ['All Projects', ...projects.toList()..sort()];
-        _currentProject = _projects.first;
       });
-    } catch (e) {
-      setState(() {
-        _error = e.toString();
-      });
+    } catch (_) {
+      // Keep default 'All Projects' if project fetch fails
     }
   }
 
-  Future<void> _askQuestion() async {
-    final question = _questionController.text.trim();
-    if (question.isEmpty) return;
+  Future<void> _askQuestion([String? preset]) async {
+    final question = (preset ?? _questionController.text).trim();
+    if (question.isEmpty || _isLoading) return;
+
+    final history = <ChatMessage>[];
+    for (final turn in _turns) {
+      history.add(ChatMessage(role: 'user', content: turn.question));
+      history.add(ChatMessage(role: 'assistant', content: turn.response.answer));
+    }
 
     setState(() {
       _isLoading = true;
@@ -55,210 +95,370 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
     });
 
     try {
-      final request = QuestionRequest(
-        question: question,
-        project: _currentProject == 'All Projects' ? null : _currentProject,
+      final response = await widget.apiService.askQuestion(
+        QuestionRequest(
+          question: question,
+          project: _selectedProject == 'All Projects' ? null : _selectedProject,
+          history: history,
+        ),
       );
-      final response = await _apiService.askQuestion(request);
-
-      if (!context.mounted) return;
-      _showAnswerDialog(response);
+      if (!mounted) return;
+      _questionController.clear();
+      setState(() {
+        _turns.add(_QaTurn(question: question, response: response));
+        _isLoading = false;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
+        }
+      });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _error = e.toString();
       });
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
-      );
     }
-  }
-
-  void _showAnswerDialog(AnswerResponse response) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Echo Answer'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(response.answer),
-              if (response.references.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const Text('References:', style: TextStyle(fontWeight: FontWeight.bold)),
-                ...response.references.map((ref) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('• ${ref['title']}'),
-                      Text(
-                        'Source: ${ref['source_type']}',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
-                      ),
-                      Text(
-                        'Snippet: ${ref['snippet']}',
-                        style: const TextStyle(fontSize: 12, color: Colors.indigo),
-                      ),
-                    ],
-                  ),
-                )),
-              ] else ...[
-                const SizedBox(height: 12),
-                const Text(
-                  'No specific references found.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ],
-              if (response.insufficientEvidence) ...[
-                const SizedBox(height: 12),
-                const Text(
-                  'Insufficient evidence found in records.',
-                  style: TextStyle(fontSize: 12, color: Colors.orange, fontStyle: FontStyle.italic),
-                ),
-              ],
-              if (response.searchOnly) ...[
-                const SizedBox(height: 12),
-                const Text(
-                  'Search-only mode: AI unavailable, showing matching records only.',
-                  style: TextStyle(fontSize: 12, color: Colors.purple),
-                ),
-              ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Ask Echo'),
-        actions: [
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              setState(() {
-                _currentProject = value;
-              });
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'All Projects',
-                child: Text('All Projects'),
-              ),
-              ..._projects.map((project) => PopupMenuItem(
-                value: project,
-                child: Text(project),
-              )),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHeader(context),
+              const SizedBox(height: 14),
+              Expanded(child: _buildConversationArea(context)),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFECACA)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline,
+                          size: 18, color: AppColors.errorRed),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(
+                              color: AppColors.errorRed, fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              _buildComposer(context),
             ],
           ),
-        ],
-      ),
-      body: _buildBody(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _askQuestion,
-        tooltip: 'Ask Question',
-        child: _isLoading
-            ? const CircularProgressIndicator()
-            : const Icon(Icons.send),
+        ),
       ),
     );
   }
 
-  Widget _buildBody() {
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+  Widget _buildHeader(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 10,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.error_outline, size: 64, color: Colors.red),
-            const SizedBox(height: 16),
-            Text('Error: $_error', style: const TextStyle(color: Colors.red)),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _askQuestion,
-              child: const Text('Try Again'),
+            Text('Ask Recall', style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 4),
+            Text(
+              'Ask natural-language questions and follow-ups grounded in your records.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            DropdownButtonHideUnderline(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 240),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceWhite,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: DropdownButton<String>(
+                  value: _selectedProject,
+                  isDense: true,
+                  isExpanded: true,
+                  items: _projects
+                      .map((p) => DropdownMenuItem(
+                            value: p,
+                            child: Text(
+                              p,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ))
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _selectedProject = value);
+                    }
+                  },
+                ),
+              ),
+            ),
+            if (_turns.isNotEmpty)
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _turns.clear()),
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('New Chat'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildConversationArea(BuildContext context) {
+    if (_turns.isEmpty) {
+      final starters = [
+        'Why was the streaming ETL pipeline adopted?',
+        'What is the system latency?',
+        'What happened after that?',
+      ];
+      return Center(
+        child: SingleChildScrollView(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: const BoxDecoration(
+                      color: AppColors.paleBlue,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.psychology_outlined,
+                        size: 32, color: AppColors.primaryBlue),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Ask anything about your projects',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Answers include clickable references to the original preserved records.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: starters
+                        .map((q) => ActionChip(
+                              label: Text(q),
+                              onPressed: () => _askQuestion(q),
+                            ))
+                        .toList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       );
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Project selector
-          if (_projects.isNotEmpty) ...[
-            const Text(
-              'Select project:',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
+    return ListView.separated(
+      controller: _scrollController,
+      itemCount: _turns.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 14),
+      itemBuilder: (context, index) {
+        final turn = _turns[index];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 640),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryBlue,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  turn.question,
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                ),
+              ),
             ),
             const SizedBox(height: 8),
-            DropdownButton<String>(
-              value: _currentProject,
-              items: [
-                const DropdownMenuItem(
-                  value: 'All Projects',
-                  child: Text('All Projects'),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: turn.response.searchOnly
+                                ? const Color(0xFFFEF3C7)
+                                : AppColors.paleBlue,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            turn.response.searchOnly
+                                ? 'Search-only fallback'
+                                : 'Live AI (${turn.response.provider})',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: turn.response.searchOnly
+                                  ? AppColors.warningAmber
+                                  : AppColors.primaryBlue,
+                            ),
+                          ),
+                        ),
+                        if (turn.response.insufficientEvidence)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFEDD5),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'Insufficient Evidence',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.warningAmber,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SelectableText(
+                      turn.response.answer,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.55,
+                        color: AppColors.mainText,
+                      ),
+                    ),
+                    if (turn.response.references.isNotEmpty) ...[
+                      const Divider(height: 20, color: AppColors.border),
+                      Text(
+                        'Sources (tap to inspect original):',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: turn.response.references.map((ref) {
+                          final title =
+                              (ref['title'] as String?) ?? 'Source Record';
+                          final recId = (ref['record_id'] as String?) ?? '';
+                          return ActionChip(
+                            avatar: const Icon(Icons.article_outlined,
+                                size: 16, color: AppColors.primaryBlue),
+                            label: Text(title),
+                            onPressed: recId.isEmpty
+                                ? null
+                                : () => showOriginalRecordDialog(
+                                      context,
+                                      apiService: widget.apiService,
+                                      recordId: recId,
+                                    ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ],
                 ),
-                ..._projects.map((project) => DropdownMenuItem(
-                  value: project,
-                  child: Text(project),
-                )),
-              ],
-              onChanged: (value) {
-                setState(() {
-                  _currentProject = value ?? 'All Projects';
-                });
-              },
+              ),
             ),
-            const SizedBox(height: 24),
           ],
+        );
+      },
+    );
+  }
 
-          // Question input
-          const Text(
-              'Ask a question about your project memory:',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _questionController,
-            decoration: const InputDecoration(
-              hintText:
-                  'e.g. "Why was this decision made?" or "What happened after that?"',
-              border: OutlineInputBorder(),
-              alignLabelWithHint: true,
-              isDense: true,
+  Widget _buildComposer(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _questionController,
+                minLines: 1,
+                maxLines: 3,
+                textInputAction: TextInputAction.send,
+                decoration: const InputDecoration(
+                  hintText:
+                      'Ask a question or follow-up (e.g. "What happened after that?")',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
+                onSubmitted: (_) => _askQuestion(),
+              ),
             ),
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-          ),
-          const SizedBox(height: 16),
-
-          // Ask button
-          ElevatedButton(
-            onPressed: _askQuestion,
-            child: _isLoading
-                ? const CircularProgressIndicator(
-                    strokeWidth: 2,
-                  )
-                : const Text('Ask Echo'),
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 50),
+            const SizedBox(width: 8),
+            ElevatedButton.icon(
+              onPressed: _isLoading ? null : () => _askQuestion(),
+              icon: _isLoading
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.send, size: 16),
+              label: const Text('Ask'),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

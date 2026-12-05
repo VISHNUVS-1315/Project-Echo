@@ -1,45 +1,100 @@
 import 'package:flutter/material.dart';
+import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
 import 'package:project_echo/services/api_service.dart';
+import 'package:project_echo/widgets/record_detail_dialog.dart';
 
 class KnowledgeLibraryScreen extends StatefulWidget {
-  const KnowledgeLibraryScreen({super.key});
+  final ApiService apiService;
+  final String? initialQuery;
+  final String? initialProject;
+  final VoidCallback? onAddRecordTap;
+
+  const KnowledgeLibraryScreen({
+    super.key,
+    required this.apiService,
+    this.initialQuery,
+    this.initialProject,
+    this.onAddRecordTap,
+  });
 
   @override
-  State<KnowledgeLibraryScreen> createState() =>
-      _KnowledgeLibraryScreenState();
+  State<KnowledgeLibraryScreen> createState() => _KnowledgeLibraryScreenState();
 }
 
 class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
-  late ApiService _apiService;
+  final TextEditingController _searchController = TextEditingController();
   List<KnowledgeRecord> _records = [];
+  List<String> _projects = [];
   bool _isLoading = true;
   String? _error;
-  String? _selectedProject;
-  final TextEditingController _searchController = TextEditingController();
-  String _searchQuery = '';
-  String _newRecordDate = '';
+  String _selectedProject = 'All Projects';
+  String _selectedSourceType = 'All';
 
   @override
   void initState() {
     super.initState();
-    _apiService = ApiService();
-    _loadRecords();
+    if (widget.initialQuery != null && widget.initialQuery!.isNotEmpty) {
+      _searchController.text = widget.initialQuery!;
+    }
+    if (widget.initialProject != null && widget.initialProject!.isNotEmpty) {
+      _selectedProject = widget.initialProject!;
+    }
+    _loadData();
   }
 
-  Future<void> _loadRecords({String? project}) async {
+  @override
+  void didUpdateWidget(covariant KnowledgeLibraryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialQuery != oldWidget.initialQuery ||
+        widget.initialProject != oldWidget.initialProject) {
+      if (widget.initialQuery != null) {
+        _searchController.text = widget.initialQuery!;
+      }
+      if (widget.initialProject != null && widget.initialProject!.isNotEmpty) {
+        _selectedProject = widget.initialProject!;
+      }
+      _loadData();
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadData() async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
-
     try {
-      final records = await _apiService.listRecords(project: project);
+      final results = await Future.wait([
+        widget.apiService.listProjects(),
+        widget.apiService.listRecords(
+          project: _selectedProject == 'All Projects' ? null : _selectedProject,
+          query: _searchController.text.trim(),
+          sourceType: _selectedSourceType == 'All'
+              ? null
+              : _selectedSourceType.toLowerCase(),
+        ),
+      ]);
+      if (!mounted) return;
+      final projectSummaries = results[0] as List<ProjectSummary>;
       setState(() {
-        _records = records;
+        _projects = [
+          'All Projects',
+          ...projectSummaries.map((p) => p.name),
+        ];
+        if (!_projects.contains(_selectedProject)) {
+          _selectedProject = 'All Projects';
+        }
+        _records = results[1] as List<KnowledgeRecord>;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -47,42 +102,132 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
     }
   }
 
-  void _deleteRecord(KnowledgeRecord record) {
-    // TODO: Implement delete
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Knowledge Library'),
-        actions: [
-          if (_records.isNotEmpty)
-            PopupMenuButton<String>(
-              onSelected: (value) {
-                setState(() {
-                  _selectedProject = value;
-                  _loadRecords(project: value);
-                });
-              },
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: '',
-                  child: Text('All Projects'),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1040),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('All Documents',
+                            style: Theme.of(context).textTheme.headlineSmall),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Browse, filter, and inspect original preserved records.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.onAddRecordTap != null)
+                    ElevatedButton.icon(
+                      onPressed: widget.onAddRecordTap,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _buildFilterBar(),
+              const SizedBox(height: 16),
+              Expanded(child: _buildBody()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterBar() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'Search by title, content, or project...',
+                      prefixIcon: const Icon(Icons.search,
+                          color: AppColors.secondaryText),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                _searchController.clear();
+                                _loadData();
+                              },
+                              icon: const Icon(Icons.clear, size: 18),
+                            )
+                          : null,
+                    ),
+                    onSubmitted: (_) => _loadData(),
+                  ),
                 ),
-                ..._records.map((record) => PopupMenuItem(
-                      value: record.project ?? 'uncategorized',
-                      child: Text(record.project ?? 'Uncategorized'),
-                    )),
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: _loadData,
+                  child: const Text('Filter'),
+                ),
               ],
             ),
-        ],
-      ),
-      body: _buildBody(),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _addRecord,
-        tooltip: 'Add Record',
-        child: const Icon(Icons.add),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (_projects.length > 1)
+                  DropdownButtonHideUnderline(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: AppColors.border),
+                        borderRadius: BorderRadius.circular(8),
+                        color: AppColors.surfaceWhite,
+                      ),
+                      child: DropdownButton<String>(
+                        value: _selectedProject,
+                        isDense: true,
+                        items: _projects
+                            .map((p) =>
+                                DropdownMenuItem(value: p, child: Text(p)))
+                            .toList(),
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => _selectedProject = value);
+                          _loadData();
+                        },
+                      ),
+                    ),
+                  ),
+                ...['All', 'Note', 'TXT', 'PDF'].map((type) {
+                  final selected = _selectedSourceType == type;
+                  return ChoiceChip(
+                    label: Text(type),
+                    selected: selected,
+                    onSelected: (_) {
+                      setState(() => _selectedSourceType = type);
+                      _loadData();
+                    },
+                  );
+                }),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -95,14 +240,15 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
     if (_error != null) {
       return Center(
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline, size: 64, color: Colors.red),
-            SizedBox(height: 16),
-            Text('Error occurred'),
-            SizedBox(height: 16),
+            const Icon(Icons.error_outline,
+                size: 48, color: AppColors.errorRed),
+            const SizedBox(height: 12),
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 14),
             ElevatedButton(
-              onPressed: _loadRecords,
+              onPressed: _loadData,
               child: const Text('Retry'),
             ),
           ],
@@ -111,204 +257,106 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
     }
 
     if (_records.isEmpty) {
-      return _buildEmptyState();
-    }
-
-    return Column(
-      children: [
-        // Search bar
-        Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              hintText: 'Search records...',
-              prefixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.folder_open_outlined,
+                size: 52, color: AppColors.secondaryText),
+            const SizedBox(height: 12),
+            Text('No matching documents',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(
+              'Try clearing filters or adding a new record.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            onChanged: (value) {
-              setState(() {
-                _searchQuery = value;
-              });
-            },
-          ),
+          ],
         ),
-
-        // Records list
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(8),
-            itemCount: _records.length,
-            itemBuilder: (context, index) {
-              final record = _records[index];
-              return _buildRecordCard(record);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: const [
-          Icon(Icons.book_outlined, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text(
-            'No records yet',
-            style: TextStyle(fontSize: 18, color: Colors.grey),
-          ),
-          SizedBox(height: 8),
-          Text(
-            'Add records via the FAB or by importing files',
-            style: TextStyle(fontSize: 14, color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRecordCard(KnowledgeRecord record) {
-    final isSearchMatch = _searchQuery.isEmpty ||
-        record.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-        record.content.toLowerCase().contains(_searchQuery.toLowerCase());
-
-    if (!isSearchMatch) {
-      return const SizedBox.shrink();
+      );
     }
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        title: Text(
-          record.title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(
-          '${record.sourceType.toUpperCase()} • ${record.project ?? 'No Project'}',
-        ),
-        trailing: const Icon(Icons.arrow_forward_ios,
-            size: 16),
-        onTap: () {
-          // Navigate to detail or ask echo with this record's content
-          // For now, show a snack bar
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Record added successfully'),
-              duration: Duration(seconds: 1),
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: ListView.separated(
+        itemCount: _records.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final record = _records[index];
+          return Card(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => showOriginalRecordDialog(
+                context,
+                apiService: widget.apiService,
+                recordId: record.id,
+                initialRecord: record,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.paleBlue,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            record.sourceType.toUpperCase(),
+                            style: const TextStyle(
+                              color: AppColors.primaryBlue,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            record.title,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        const Icon(Icons.open_in_new,
+                            size: 16, color: AppColors.secondaryText),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      record.content,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
+                          ?.copyWith(color: AppColors.secondaryText),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          'Project: ${record.project ?? 'Uncategorized'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        Text(
+                          'Date: ${record.dateRecorded ?? record.dateAdded.split(' ').first}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           );
         },
-      ),
-    );
-  }
-
-  Future<void> _addRecord() async {
-    // Show a dialog to add a new record
-    final titleController = TextEditingController();
-    final contentController = TextEditingController();
-    final projectController = TextEditingController();
-    String? newDate;
-
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add New Record'),
-        content: SingleChildScrollView(
-          child: Column(
-            children: [
-              TextField(
-                controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Title',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: contentController,
-                decoration: const InputDecoration(
-                  labelText: 'Content',
-                  border: OutlineInputBorder(),
-                  alignLabelWithHint: true,
-                ),
-                maxLines: 3,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: projectController,
-                decoration: const InputDecoration(
-                  labelText: 'Project (optional)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                title: const Text('Date Recorded'),
-                trailing: Text(
-                  newDate ?? 'Not set',
-                ),
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime.now(),
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
-                  );
-                  if (picked != null) {
-                    setState(() {
-                      newDate = '${picked.year}-${picked.month}-${picked.day}';
-                    });
-                  }
-                },
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newRecord = KnowledgeRecord(
-                id: DateTime.now().millisecond.toString(),
-                title: titleController.text,
-                content: contentController.text,
-                sourceType: 'note',
-                project: projectController.text.isNotEmpty
-                    ? projectController.text
-                    : null,
-                dateAdded: DateTime.now().toString(),
-                dateRecorded: newDate,
-                metadata: {},
-              );
-
-              try {
-                final created = await _apiService.createRecord(newRecord);
-                _loadRecords();
-                if (mounted) {
-                  Navigator.of(context).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Record added successfully')),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Error: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
       ),
     );
   }

@@ -1,3 +1,35 @@
+class ForgottenKnowledgeSuggestion {
+  final String recordId;
+  final String title;
+  final String? project;
+  final String? dateRecorded;
+  final String sourceType;
+  final String snippet;
+  final String relevanceReason;
+
+  ForgottenKnowledgeSuggestion({
+    required this.recordId,
+    required this.title,
+    this.project,
+    this.dateRecorded,
+    required this.sourceType,
+    required this.snippet,
+    required this.relevanceReason,
+  });
+
+  factory ForgottenKnowledgeSuggestion.fromJson(Map<String, dynamic> json) {
+    return ForgottenKnowledgeSuggestion(
+      recordId: json['record_id'] as String,
+      title: json['title'] as String,
+      project: json['project'] as String?,
+      dateRecorded: json['date_recorded'] as String?,
+      sourceType: (json['source_type'] as String?) ?? 'note',
+      snippet: (json['snippet'] as String?) ?? '',
+      relevanceReason: (json['relevance_reason'] as String?) ?? '',
+    );
+  }
+}
+
 class KnowledgeRecord {
   final String id;
   final String title;
@@ -8,6 +40,7 @@ class KnowledgeRecord {
   final String dateAdded;
   final String? dateRecorded;
   final Map<String, dynamic> metadata;
+  final List<ForgottenKnowledgeSuggestion> forgottenKnowledge;
 
   KnowledgeRecord({
     required this.id,
@@ -19,9 +52,11 @@ class KnowledgeRecord {
     required this.dateAdded,
     this.dateRecorded,
     required this.metadata,
+    this.forgottenKnowledge = const [],
   });
 
   factory KnowledgeRecord.fromJson(Map<String, dynamic> json) {
+    final fkRaw = json['forgotten_knowledge'] as List<dynamic>? ?? const [];
     return KnowledgeRecord(
       id: json['id'] as String,
       title: json['title'] as String,
@@ -32,44 +67,36 @@ class KnowledgeRecord {
       dateAdded: json['date_added'] as String,
       dateRecorded: json['date_recorded'] as String?,
       metadata: (json['metadata'] as Map<String, dynamic>?) ?? {},
+      forgottenKnowledge: fkRaw
+          .map((e) => ForgottenKnowledgeSuggestion.fromJson(
+              Map<String, dynamic>.from(e as Map)))
+          .toList(),
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
       'title': title,
       'content': content,
       'source_type': sourceType,
       'source_path': sourcePath,
       'project': project,
-      'date_added': dateAdded,
       'date_recorded': dateRecorded,
       'metadata': metadata,
     };
   }
+}
 
-  KnowledgeRecord copyWith({
-    String? id,
-    String? title,
-    String? content,
-    String? sourceType,
-    String? sourcePath,
-    String? project,
-    String? dateAdded,
-    String? dateRecorded,
-    Map<String, dynamic>? metadata,
-  }) {
-    return KnowledgeRecord(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      content: content ?? this.content,
-      sourceType: sourceType ?? this.sourceType,
-      sourcePath: sourcePath ?? this.sourcePath,
-      project: project ?? this.project,
-      dateAdded: dateAdded ?? this.dateAdded,
-      dateRecorded: dateRecorded ?? this.dateRecorded,
-      metadata: metadata ?? this.metadata,
+class ProjectSummary {
+  final String name;
+  final int recordCount;
+
+  ProjectSummary({required this.name, required this.recordCount});
+
+  factory ProjectSummary.fromJson(Map<String, dynamic> json) {
+    return ProjectSummary(
+      name: json['name'] as String,
+      recordCount: (json['record_count'] as num).toInt(),
     );
   }
 }
