@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:project_echo/core/app_config.dart';
+import 'package:project_echo/core/user_preferences.dart';
 import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/add_knowledge/add_knowledge_screen.dart';
 import 'package:project_echo/features/ask_echo/ask_echo_screen.dart';
@@ -9,7 +10,9 @@ import 'package:project_echo/features/project_memory/project_memory_screen.dart'
 import 'package:project_echo/features/settings/settings_screen.dart';
 import 'package:project_echo/services/api_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try { await UserPreferences.load(); } catch (_) { /* Use defaults if device storage is unavailable. */ }
   AppConfig.configure(baseUrl: AppConfig.baseUrl);
   runApp(const RecallApp());
 }
@@ -25,6 +28,13 @@ class RecallApp extends StatelessWidget {
       title: 'Recall — AI Organizational Memory',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme(),
+      builder: (context, child) => ValueListenableBuilder<double>(
+        valueListenable: UserPreferences.textScale,
+        builder: (context, factor, _) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(factor))),
+          child: child!,
+        ),
+      ),
       home: RecallShell(apiService: apiService ?? ApiService()),
     );
   }
@@ -152,6 +162,7 @@ class _RecallShellState extends State<RecallShell> {
         return SettingsScreen(
           apiService: widget.apiService,
           onSettingsChanged: _triggerRefresh,
+          onOpenLibrary: () => _openDocuments(''),
           onOpenAddKnowledge: _openAddKnowledge,
         );
     }
@@ -386,7 +397,7 @@ class _ProfileButton extends StatelessWidget {
                           color: Colors.white, size: 20),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -399,7 +410,7 @@ class _ProfileButton extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'Recall Team',
+                            UserPreferences.displayName,
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.secondaryText,
@@ -491,7 +502,7 @@ class _ProfileButton extends StatelessWidget {
                     color: Colors.white, size: 17),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -504,7 +515,7 @@ class _ProfileButton extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Recall Team',
+                      UserPreferences.displayName,
                       style: TextStyle(
                         fontSize: 11,
                         color: AppColors.secondaryText,

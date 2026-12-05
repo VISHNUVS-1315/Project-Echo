@@ -8,17 +8,25 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: flutter create --platforms=android,windows .
-      - run: flutter build apk --release
+          flutter-version: '3.44.2'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: flutter pub get
+      - run: flutter build apk --release --dart-define=BASE_URL=https://recall-backend-gkfo.onrender.com
       - uses: actions/upload-artifact@v4
         with:
           name: recall-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
       - uses: softprops/action-gh-release@v2
         if: github.event_name == 'push'
@@ -26,18 +34,22 @@ jobs:
           tag_name: v1.0.0
           name: Recall v1.0.0
           make_latest: true
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: app/build/app/outputs/flutter-apk/app-release.apk
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: flutter create --platforms=android,windows .
-      - run: flutter build windows --release
+          flutter-version: '3.44.2'
+      - run: flutter create --platforms=windows .
+      - run: flutter build windows --release --dart-define=BASE_URL=https://recall-backend-gkfo.onrender.com
       - uses: actions/upload-artifact@v4
         with:
           name: recall-windows-laptop
-          path: build/windows/x64/runner/Release/
+          path: app/build/windows/x64/runner/Release/
           retention-days: 30

@@ -21,3 +21,8 @@ app/android/key.properties
 # OS / IDE
 .DS_Store
 Thumbs.db
+
+# UI verification
+ui-tests/node_modules/
+ui-tests/test-results/
+ui-tests/playwright-report/

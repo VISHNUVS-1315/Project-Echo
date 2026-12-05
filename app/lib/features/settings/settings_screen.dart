@@ -1,350 +1,166 @@
 import 'package:flutter/material.dart';
 import 'package:project_echo/core/app_config.dart';
 import 'package:project_echo/core/app_theme.dart';
+import 'package:project_echo/core/user_preferences.dart';
 import 'package:project_echo/services/api_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   final ApiService apiService;
   final VoidCallback onSettingsChanged;
   final VoidCallback onOpenAddKnowledge;
+  final VoidCallback? onOpenLibrary;
 
-  const SettingsScreen({
-    super.key,
-    required this.apiService,
-    required this.onSettingsChanged,
-    required this.onOpenAddKnowledge,
-  });
+  const SettingsScreen({super.key, required this.apiService,
+    required this.onSettingsChanged, required this.onOpenAddKnowledge,
+    this.onOpenLibrary});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late TextEditingController _urlController;
-  String _selectedBrain = AppConfig.defaultBrain;
+  final _name = TextEditingController(text: UserPreferences.displayName);
   HealthStatus? _health;
-  bool _checking = false;
-  bool _importingDemo = false;
-  String? _statusMessage;
+  bool _checking = true;
+  bool _saving = false;
+  String _brain = AppConfig.defaultBrain;
 
   @override
-  void initState() {
-    super.initState();
-    _urlController = TextEditingController(text: widget.apiService.baseUrl);
-    _testConnection(notifyParent: false);
-  }
+  void initState() { super.initState(); _sync(); }
 
   @override
-  void dispose() {
-    _urlController.dispose();
-    super.dispose();
-  }
+  void dispose() { _name.dispose(); super.dispose(); }
 
-  Future<void> _testConnection({bool notifyParent = true}) async {
-    setState(() {
-      _checking = true;
-      _statusMessage = null;
-    });
-    final candidateUrl = _urlController.text.trim();
-    if (candidateUrl.isNotEmpty) {
-      AppConfig.configure(baseUrl: candidateUrl);
-    }
-    final probe = candidateUrl == widget.apiService.baseUrl ||
-            candidateUrl.isEmpty
-        ? widget.apiService
-        : ApiService(baseUrl: AppConfig.baseUrl);
-    final status = await probe.checkHealthStatus();
+  Future<void> _sync() async {
+    setState(() => _checking = true);
+    final health = await widget.apiService.checkHealthStatus();
     if (!mounted) return;
-    setState(() {
-      _health = status;
-      _checking = false;
-      _statusMessage = status.healthy
-          ? 'Connected (${status.recordsCount} records, AI: ${status.aiProvider})'
-          : 'Unable to reach ${AppConfig.baseUrl}';
-    });
-    if (notifyParent) {
-      widget.onSettingsChanged();
-    }
+    setState(() { _health = health; _checking = false; });
   }
 
-  Future<void> _importDemo() async {
-    setState(() => _importingDemo = true);
-    try {
-      final count = await widget.apiService.importDemoDataset();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(count > 0
-              ? 'Imported $count sample records.'
-              : 'Sample dataset is already imported.'),
-        ),
-      );
-      widget.onSettingsChanged();
-      await _testConnection();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to import sample dataset: $e')),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _importingDemo = false);
-      }
-    }
+  void _message(String text) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
+
+  Future<void> _saveProfile() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) { _message('Enter a display name.'); return; }
+    setState(() => _saving = true);
+    try {
+      await UserPreferences.saveName(name);
+      if (!mounted) return;
+      widget.onSettingsChanged();
+      _message('Profile updated.');
+    } catch (_) { _message('Could not save your profile. Please try again.'); }
+    finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  Future<void> _saveBrain(String? value) async {
+    if (value == null) return;
+    try {
+      await UserPreferences.saveBrain(value);
+      if (mounted) setState(() => _brain = value);
+    } catch (_) { _message('Could not save your preference.'); }
+  }
+
+  Future<void> _saveSize(double? value) async {
+    if (value == null) return;
+    try { await UserPreferences.saveTextScale(value); }
+    catch (_) { _message('Could not save text size.'); }
+  }
+
+  void _help() {
+    showDialog<void>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Help & Support'),
+      content: const SingleChildScrollView(child: Text(
+        'Add your knowledge\nChoose Attach files on Home, or add a note from Library.\n\n'
+        'Find an answer\nAsk a question and choose your file type and AI. Open a source reference to check the answer.\n\n'
+        'Your saved data\nProfile and reading preferences stay on this device. Documents are stored in your workspace. Free demo storage may reset after a restart.'
+      )),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
+    ));
+  }
+
+  Widget _section(String title, List<Widget> children) => Container(
+    decoration: AppDecorations.elevatedCard(),
+    margin: const EdgeInsets.only(bottom: 20),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
+        child: Text(title, style: const TextStyle(fontSize: 12, color: AppColors.secondaryText, fontWeight: FontWeight.w600))),
+      ...children,
+    ]),
+  );
+
+  Widget _preference(String label, String? hint, Widget control) => Padding(
+    padding: const EdgeInsets.all(18),
+    child: LayoutBuilder(builder: (context, box) => box.maxWidth < 420
+      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (hint != null) Text(hint, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 10), control,
+        ])
+      : Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (hint != null) Text(hint, style: Theme.of(context).textTheme.bodySmall),
+        ])), const SizedBox(width: 20), SizedBox(width: 220, child: control)])),
+  );
 
   @override
-  Widget build(BuildContext context) {
-    final online = _health?.healthy ?? false;
-
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 740),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Settings',
-                    style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 4),
-                Text(
-                  'Configure AI Brain, backend connection, and workspace data.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 18),
-
-                // AI Brain Section
-                Container(
-                  decoration: AppDecorations.elevatedCard(),
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'AI Brain',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.mainText,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Choose the default generative model used in Ask Recall.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 14),
-                      DropdownButtonFormField<String>(
-                        initialValue: _selectedBrain,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Default AI Provider',
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'auto',
-                            child: Text('Auto (Adaption Labs + Gemini)',
-                                overflow: TextOverflow.ellipsis),
-                          ),
-                          DropdownMenuItem(
-                            value: 'adaption_labs',
-                            child: Text('Adaption Labs (qwen3.5-397b)',
-                                overflow: TextOverflow.ellipsis),
-                          ),
-                          DropdownMenuItem(
-                            value: 'gemini',
-                            child: Text('Google Gemini (3.5 Flash Lite)',
-                                overflow: TextOverflow.ellipsis),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setState(() => _selectedBrain = value);
-                          AppConfig.setDefaultBrain(value);
-                          widget.onSettingsChanged();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 14),
-
-                // Backend Connection Section
-                Container(
-                  decoration: AppDecorations.elevatedCard(),
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Backend Connection',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.mainText,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: online
-                                  ? AppColors.primaryBlack
-                                  : AppColors.softGrey,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              online ? 'Connected' : 'Offline',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color:
-                                    online ? Colors.white : AppColors.mainText,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _urlController,
-                        decoration: const InputDecoration(
-                          labelText: 'Backend Base URL',
-                          hintText: 'https://recall-backend-gkfo.onrender.com',
-                        ),
-                      ),
-                      if (_statusMessage != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          _statusMessage!,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ElevatedButton.icon(
-                            onPressed: _checking ? null : _testConnection,
-                            icon: _checking
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(Icons.sync, size: 16),
-                            label: const Text('Save & Test Connection'),
-                          ),
-                          OutlinedButton(
-                            onPressed: () {
-                              _urlController.text =
-                                  'https://recall-backend-gkfo.onrender.com';
-                              _testConnection();
-                            },
-                            child: const Text('Use Cloud (Render)'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 14),
-
-                // Workspace Data Section
-                Container(
-                  decoration: AppDecorations.elevatedCard(),
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Workspace & Knowledge',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.mainText,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Add organizational records or load the sample Project Mercury dataset.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [
-                          ElevatedButton.icon(
-                            onPressed: widget.onOpenAddKnowledge,
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Add Knowledge'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: _importingDemo ? null : _importDemo,
-                            icon: _importingDemo
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
-                                  )
-                                : const Icon(Icons.download_outlined, size: 18),
-                            label: const Text('Import Sample Dataset'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 14),
-
-                // About Section
-                Container(
-                  decoration: AppDecorations.elevatedCard(),
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'About Recall',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.mainText,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Recall — Project Echo AI Organizational Memory (v1.7.0)',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Active API: ${AppConfig.baseUrl}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Settings', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 6),
+        Text('Make Recall feel like your own.', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 24),
+        _section('PROFILE', [
+          Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(controller: _name, maxLength: 60, textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Display name', helperText: 'Your name on this device')),
+            const SizedBox(height: 14),
+            Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: _saving ? null : _saveProfile,
+              child: Text(_saving ? 'Saving…' : 'Save profile'))),
+          ])),
+        ]),
+        _section('PREFERENCES', [
+          _preference('Text size', 'Choose a comfortable reading size',
+            ValueListenableBuilder<double>(valueListenable: UserPreferences.textScale,
+              builder: (context, value, _) => DropdownButtonFormField<double>(
+                value: value, isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Text size'),
+                items: const [DropdownMenuItem(value: 0.9, child: Text('Small')),
+                  DropdownMenuItem(value: 1.0, child: Text('Standard')),
+                  DropdownMenuItem(value: 1.15, child: Text('Large'))], onChanged: _saveSize))),
+          const Divider(height: 1),
+          const ListTile(title: Text('Language'), trailing: Text('English')),
+          const Divider(height: 1),
+          _preference('Default AI', 'Used when you start a conversation', DropdownButtonFormField<String>(
+            value: _brain, isExpanded: true, decoration: const InputDecoration(labelText: 'Default AI'),
+            items: const [DropdownMenuItem(value: 'auto', child: Text('Auto')),
+              DropdownMenuItem(value: 'adaption_labs', child: Text('Adaption Labs')),
+              DropdownMenuItem(value: 'gemini', child: Text('Gemini'))], onChanged: _saveBrain)),
+        ]),
+        _section('YOUR WORKSPACE', [
+          ListTile(title: const Text('Sync status'),
+            subtitle: Text(_checking ? 'Checking connection…' : _health?.healthy == true
+              ? 'Connected · ${_health!.recordsCount} documents' : 'Offline · Check your internet connection'),
+            isThreeLine: true),
+          Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+            child: Align(alignment: Alignment.centerLeft, child: OutlinedButton(onPressed: _checking ? null : _sync, child: const Text('Sync now')))),
+          const Divider(height: 1),
+          ListTile(title: const Text('Manage documents'), subtitle: const Text('View your saved knowledge'),
+            trailing: const Icon(Icons.chevron_right), onTap: widget.onOpenLibrary ?? widget.onOpenAddKnowledge),
+        ]),
+        _section('HELP & ABOUT', [
+          ListTile(title: const Text('Help & Support'), subtitle: const Text('Learn how to use Recall'),
+            trailing: const Icon(Icons.chevron_right), onTap: _help),
+          const Divider(height: 1),
+          const ListTile(title: Text('Recall'), subtitle: Text('AI organizational memory'), trailing: Text('1.9.0')),
+          ListTile(title: const Text('Answer mode'), subtitle: Text(_health?.aiConfigured == true
+            ? 'AI answers with source references' : 'Document search with source references')),
+        ]),
+      ]),
+    ))],
+  );
 }

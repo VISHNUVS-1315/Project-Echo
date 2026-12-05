@@ -163,8 +163,9 @@ void main() {
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('AI Brain'), findsOneWidget);
-    expect(find.text('Backend Connection'), findsOneWidget);
+    expect(find.text('PREFERENCES'), findsOneWidget);
+    expect(find.text('Backend Connection'), findsNothing);
+    expect(find.text('Display name'), findsOneWidget);
 
     expect(tester.takeException(), isNull);
   });
