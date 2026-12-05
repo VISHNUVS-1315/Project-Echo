@@ -441,7 +441,7 @@ class _ProfileButton extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        online ? 'Backend Connected' : 'Backend Offline',
+                        online ? 'Connected' : 'Offline',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
