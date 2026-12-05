@@ -9,7 +9,14 @@ class ApiService {
   final String baseUrl;
 
   ApiService({String? baseUrl})
-      : baseUrl = (baseUrl ?? AppConfig.baseUrl).replaceFirst(RegExp(r'/+
+      : baseUrl = (baseUrl ?? AppConfig.baseUrl).replaceFirst(RegExp(r'/+$'), '');
+
+  static const _timeout = Duration(seconds: 30);
+
+  Uri _listUri(String route, String? project) => Uri.parse('$baseUrl/$route/')
+      .replace(queryParameters: project == null ? null : {'project': project});
+
+  dynamic _decode(http.Response response) => jsonDecode(utf8.decode(response.bodyBytes));
 
   /// Health check
   Future<bool> checkHealth() async {
