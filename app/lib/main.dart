@@ -41,6 +41,7 @@ class RecallShell extends StatefulWidget {
 class _RecallShellState extends State<RecallShell> {
   int _selectedIndex = 0;
   int _refreshToken = 0;
+  int _askSessionToken = 0;
   String? _docSearchQuery;
   String? _docProjectFilter;
   String? _askInitialQuestion;
@@ -71,18 +72,21 @@ class _RecallShellState extends State<RecallShell> {
     });
   }
 
-  void _openAskRecall(String? question) {
+  void _openAskRecall(String? question, {bool resetChat = false}) {
     setState(() {
       _askInitialQuestion = question;
+      if (resetChat) {
+        _askSessionToken++;
+      }
       _selectedIndex = 2;
     });
   }
 
   static const _destinations = [
-    (label: 'Overview', icon: Icons.dashboard_outlined, activeIcon: Icons.dashboard),
-    (label: 'Documents', icon: Icons.folder_copy_outlined, activeIcon: Icons.folder_copy),
+    (label: 'Home', icon: Icons.home_outlined, activeIcon: Icons.home),
+    (label: 'Library', icon: Icons.library_books_outlined, activeIcon: Icons.library_books),
     (label: 'Ask Recall', icon: Icons.chat_bubble_outline, activeIcon: Icons.chat_bubble),
-    (label: 'Memory', icon: Icons.timeline_outlined, activeIcon: Icons.timeline),
+    (label: 'Memory', icon: Icons.history_outlined, activeIcon: Icons.history),
     (label: 'Add', icon: Icons.add_circle_outline, activeIcon: Icons.add_circle),
   ];
 
@@ -93,7 +97,7 @@ class _RecallShellState extends State<RecallShell> {
           key: ValueKey('overview-$_refreshToken'),
           apiService: widget.apiService,
           onOpenDocuments: _openDocuments,
-          onOpenAskRecall: _openAskRecall,
+          onOpenAskRecall: (q) => _openAskRecall(q),
           onOpenAddKnowledge: () => setState(() => _selectedIndex = 4),
           onDataChanged: _triggerRefresh,
         );
@@ -107,7 +111,7 @@ class _RecallShellState extends State<RecallShell> {
         );
       case 2:
         return AskEchoScreen(
-          key: ValueKey('ask-$_refreshToken'),
+          key: ValueKey('ask-$_refreshToken-$_askSessionToken'),
           apiService: widget.apiService,
           initialQuestion: _askInitialQuestion,
         );
@@ -154,13 +158,13 @@ class _RecallShellState extends State<RecallShell> {
               borderRadius: BorderRadius.circular(8),
               child: Image.asset(
                 'assets/images/app_icon.png',
-                width: 30,
-                height: 30,
+                width: 28,
+                height: 28,
                 fit: BoxFit.cover,
               ),
             ),
             const SizedBox(width: 10),
-            const Text('Recall'),
+            const Text('RECALL', style: TextStyle(letterSpacing: 1.2)),
           ],
         ),
         actions: [
@@ -198,7 +202,7 @@ class _RecallShellState extends State<RecallShell> {
     return Container(
       width: 244,
       decoration: const BoxDecoration(
-        color: AppColors.surfaceWhite,
+        color: AppColors.navBackground,
         border: Border(right: BorderSide(color: AppColors.border)),
       ),
       child: SafeArea(
@@ -206,19 +210,48 @@ class _RecallShellState extends State<RecallShell> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.asset(
-                  'assets/images/logo.png',
-                  height: 68,
-                  fit: BoxFit.contain,
-                  semanticLabel: 'Recall - AI Organizational Memory',
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/images/app_icon.png',
+                      width: 28,
+                      height: 28,
+                      fit: BoxFit.cover,
+                      semanticLabel: 'Recall - AI Organizational Memory',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'RECALL',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.4,
+                      color: AppColors.mainText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+              child: ElevatedButton.icon(
+                onPressed: () => _openAskRecall(null, resetChat: true),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('New conversation'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryBlack,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ),
-            const Divider(height: 1, color: AppColors.border),
-            const SizedBox(height: 10),
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -227,26 +260,26 @@ class _RecallShellState extends State<RecallShell> {
                   final d = _destinations[idx];
                   final selected = _selectedIndex == idx;
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
+                    padding: const EdgeInsets.only(bottom: 3),
                     child: Material(
-                      color: selected ? AppColors.paleBlue : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
+                      color: selected ? AppColors.border : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(8),
                         onTap: () => setState(() => _selectedIndex = idx),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 11),
+                              horizontal: 12, vertical: 10),
                           child: Row(
                             children: [
                               Icon(
                                 selected ? d.activeIcon : d.icon,
-                                size: 20,
+                                size: 19,
                                 color: selected
-                                    ? AppColors.primaryBlue
+                                    ? AppColors.primaryBlack
                                     : AppColors.secondaryText,
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 11),
                               Text(
                                 d.label,
                                 style: TextStyle(
@@ -255,7 +288,7 @@ class _RecallShellState extends State<RecallShell> {
                                       ? FontWeight.w600
                                       : FontWeight.w500,
                                   color: selected
-                                      ? AppColors.primaryBlue
+                                      ? AppColors.primaryBlack
                                       : AppColors.mainText,
                                 ),
                               ),
@@ -295,11 +328,9 @@ class _ConnectionBadge extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: online ? AppColors.paleBlue : const Color(0xFFFEF2F2),
+          color: AppColors.surfaceWhite,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: online ? AppColors.border : const Color(0xFFFECACA),
-          ),
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -308,7 +339,7 @@ class _ConnectionBadge extends StatelessWidget {
               width: 8,
               height: 8,
               decoration: BoxDecoration(
-                color: online ? AppColors.successGreen : AppColors.errorRed,
+                color: online ? AppColors.primaryBlack : AppColors.secondaryText,
                 shape: BoxShape.circle,
               ),
             ),
@@ -318,7 +349,7 @@ class _ConnectionBadge extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: online ? AppColors.primaryBlue : AppColors.errorRed,
+                color: online ? AppColors.mainText : AppColors.secondaryText,
               ),
             ),
           ],

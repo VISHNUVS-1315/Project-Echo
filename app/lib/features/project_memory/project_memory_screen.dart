@@ -297,7 +297,7 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
                         decoration: const InputDecoration(
                           hintText: 'Filter timeline...',
                           prefixIcon: Icon(Icons.search,
-                              color: AppColors.primaryBlue),
+                              color: AppColors.primaryBlack),
                         ),
                         onChanged: (v) =>
                             setState(() => _searchQuery = v.trim()),
@@ -344,7 +344,7 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(Icons.error_outline,
-                                    size: 48, color: AppColors.errorRed),
+                                    size: 48, color: AppColors.primaryBlack),
                                 const SizedBox(height: 12),
                                 Text(_error!, textAlign: TextAlign.center),
                                 const SizedBox(height: 12),
@@ -549,22 +549,22 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
   Color _typeColor(String type) {
     switch (type.toLowerCase()) {
       case 'decision':
-        return AppColors.primaryBlue;
+        return AppColors.primaryBlack;
       case 'meeting':
-        return AppColors.successGreen;
+        return AppColors.charcoal;
       default:
-        return AppColors.warningAmber;
+        return AppColors.secondaryText;
     }
   }
 
   Color _typeBgColor(String type) {
     switch (type.toLowerCase()) {
       case 'decision':
-        return AppColors.paleBlue;
+        return AppColors.border;
       case 'meeting':
-        return AppColors.successBg;
+        return AppColors.softGrey;
       default:
-        return AppColors.warningBg;
+        return AppColors.softGrey;
     }
   }
 }

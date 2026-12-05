@@ -277,16 +277,14 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
                         Container(
                           padding: const EdgeInsets.all(22),
                           decoration: BoxDecoration(
-                            color: AppColors.paleBlue.withValues(alpha: 0.4),
+                            color: AppColors.softGrey,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                                color: AppColors.primaryBlue
-                                    .withValues(alpha: 0.3)),
+                            border: Border.all(color: AppColors.border),
                           ),
                           child: Column(
                             children: [
                               const Icon(Icons.cloud_upload_outlined,
-                                  size: 38, color: AppColors.primaryBlue),
+                                  size: 38, color: AppColors.primaryBlack),
                               const SizedBox(height: 10),
                               Text(
                                 _selectedFilename ??
@@ -314,7 +312,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
                           child: Text(
                             _error!,
                             style: const TextStyle(
-                                color: AppColors.errorRed, fontSize: 13),
+                                color: AppColors.mainText, fontSize: 13),
                           ),
                         ),
                       ],
@@ -354,9 +352,9 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.paleBlue,
+        color: AppColors.softGrey,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.35)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,14 +362,14 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
           Row(
             children: [
               const Icon(Icons.lightbulb_outline,
-                  color: AppColors.primaryBlue, size: 22),
+                  color: AppColors.primaryBlack, size: 22),
               const SizedBox(width: 8),
               Text(
                 'Forgotten Knowledge Discovered',
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
-                    ?.copyWith(color: AppColors.primaryBlue),
+                    ?.copyWith(color: AppColors.primaryBlack),
               ),
             ],
           ),
@@ -397,7 +395,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall
-                            ?.copyWith(color: AppColors.primaryBlue),
+                            ?.copyWith(color: AppColors.mainText),
                       ),
                       const SizedBox(height: 4),
                       Text(

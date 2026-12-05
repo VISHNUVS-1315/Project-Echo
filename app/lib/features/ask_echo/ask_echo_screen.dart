@@ -128,7 +128,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
+        constraints: const BoxConstraints(maxWidth: 880),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -142,20 +142,20 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.errorBg,
+                    color: AppColors.softGrey,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFFECACA)),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: Row(
                     children: [
                       const Icon(Icons.error_outline,
-                          size: 18, color: AppColors.errorRed),
+                          size: 18, color: AppColors.primaryBlack),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _error!,
                           style: const TextStyle(
-                              color: AppColors.errorRed, fontSize: 13),
+                              color: AppColors.mainText, fontSize: 13),
                         ),
                       ),
                     ],
@@ -251,11 +251,11 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: const BoxDecoration(
-                    color: AppColors.paleBlue,
+                    color: AppColors.softGrey,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.auto_awesome,
-                      size: 32, color: AppColors.primaryBlue),
+                      size: 30, color: AppColors.primaryBlack),
                 ),
                 const SizedBox(height: 14),
                 Text('Ask anything about your projects',
@@ -273,8 +273,8 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                   alignment: WrapAlignment.center,
                   children: starters
                       .map((q) => ActionChip(
-                            avatar: const Icon(Icons.bolt,
-                                size: 16, color: AppColors.primaryBlue),
+                            avatar: const Icon(Icons.arrow_forward,
+                                size: 14, color: AppColors.primaryBlack),
                             label: Text(q),
                             onPressed: () => _askQuestion(q),
                           ))
@@ -302,21 +302,14 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                 constraints: const BoxConstraints(maxWidth: 640),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryBlue,
-                  borderRadius: const BorderRadius.only(
+                decoration: const BoxDecoration(
+                  color: AppColors.primaryBlack,
+                  borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(14),
                     topRight: Radius.circular(14),
                     bottomLeft: Radius.circular(14),
                     bottomRight: Radius.circular(4),
                   ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x1A3156B8),
-                      blurRadius: 8,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
                 ),
                 child: Text(
                   turn.question,
@@ -342,8 +335,8 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                             horizontal: 9, vertical: 4),
                         decoration: BoxDecoration(
                           color: turn.response.searchOnly
-                              ? AppColors.warningBg
-                              : AppColors.paleBlue,
+                              ? AppColors.softGrey
+                              : AppColors.primaryBlack,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -355,8 +348,8 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                                   : Icons.auto_awesome,
                               size: 13,
                               color: turn.response.searchOnly
-                                  ? AppColors.warningAmber
-                                  : AppColors.primaryBlue,
+                                  ? AppColors.mainText
+                                  : Colors.white,
                             ),
                             const SizedBox(width: 5),
                             Flexible(
@@ -366,11 +359,11 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                                     : 'Live AI (${turn.response.provider})',
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
                                   color: turn.response.searchOnly
-                                      ? AppColors.warningAmber
-                                      : AppColors.primaryBlue,
+                                      ? AppColors.mainText
+                                      : Colors.white,
                                 ),
                               ),
                             ),
@@ -382,15 +375,16 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(
-                            color: AppColors.warningBg,
+                            color: AppColors.softGrey,
                             borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.border),
                           ),
                           child: const Text(
                             'Insufficient Evidence',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.warningAmber,
+                              color: AppColors.mainText,
                             ),
                           ),
                         ),
@@ -424,7 +418,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                         final recId = (ref['record_id'] as String?) ?? '';
                         return ActionChip(
                           avatar: const Icon(Icons.article_outlined,
-                              size: 16, color: AppColors.primaryBlue),
+                              size: 16, color: AppColors.primaryBlack),
                           label: Text(title),
                           onPressed: recId.isEmpty
                               ? null
@@ -480,7 +474,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                       color: Colors.white,
                     ),
                   )
-                : const Icon(Icons.send, size: 16),
+                : const Icon(Icons.arrow_forward, size: 16),
             label: const Text('Ask'),
           ),
         ],

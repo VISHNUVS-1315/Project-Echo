@@ -1,52 +1,34 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color primaryBlue = Color(0xFF3156B8);
-  static const Color primaryBlueDark = Color(0xFF1F3B8A);
-  static const Color paleBlue = Color(0xFFEAF0FC);
-  static const Color mainText = Color(0xFF192438);
-  static const Color secondaryText = Color(0xFF64748B);
-  static const Color border = Color(0xFFE2E8F0);
+  static const Color primaryBlack = Color(0xFF18181B);
+  static const Color charcoal = Color(0xFF27272A);
+  static const Color softGrey = Color(0xFFF4F4F5);
+  static const Color mainText = Color(0xFF111827);
+  static const Color secondaryText = Color(0xFF71717A);
+  static const Color border = Color(0xFFE4E4E7);
   static const Color surfaceWhite = Color(0xFFFFFFFF);
-  static const Color navBackground = Color(0xFFF8FAFC);
-  static const Color canvasBackground = Color(0xFFF8FAFC);
-  static const Color successGreen = Color(0xFF15803D);
-  static const Color successBg = Color(0xFFDCFCE7);
-  static const Color warningAmber = Color(0xFFB45309);
-  static const Color warningBg = Color(0xFFFEF3C7);
-  static const Color errorRed = Color(0xFFB91C1C);
-  static const Color errorBg = Color(0xFFFEE2E2);
+  static const Color navBackground = Color(0xFFF4F4F5);
+  static const Color canvasBackground = Color(0xFFFAFAFA);
+  static const Color successText = Color(0xFF18181B);
+  static const Color successBg = Color(0xFFE4E4E7);
+  static const Color warningText = Color(0xFF3F3F46);
+  static const Color warningBg = Color(0xFFF4F4F5);
+  static const Color errorText = Color(0xFF18181B);
+  static const Color errorBg = Color(0xFFE4E4E7);
 }
 
 class AppDecorations {
-  static BoxDecoration elevatedCard({Color? color, double radius = 16}) {
+  static BoxDecoration elevatedCard({Color? color, double radius = 14}) {
     return BoxDecoration(
       color: color ?? AppColors.surfaceWhite,
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: AppColors.border),
       boxShadow: const [
         BoxShadow(
-          color: Color(0x0A192438),
-          blurRadius: 14,
-          offset: Offset(0, 4),
-        ),
-      ],
-    );
-  }
-
-  static BoxDecoration heroGradient({double radius = 18}) {
-    return BoxDecoration(
-      borderRadius: BorderRadius.circular(radius),
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.primaryBlue, AppColors.primaryBlueDark],
-      ),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x263156B8),
-          blurRadius: 20,
-          offset: Offset(0, 8),
+          color: Color(0x08000000),
+          blurRadius: 12,
+          offset: Offset(0, 3),
         ),
       ],
     );
@@ -56,11 +38,11 @@ class AppDecorations {
 class AppTheme {
   static ThemeData lightTheme() {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primaryBlue,
+      seedColor: AppColors.primaryBlack,
       brightness: Brightness.light,
-      primary: AppColors.primaryBlue,
+      primary: AppColors.primaryBlack,
       onPrimary: Colors.white,
-      secondary: AppColors.primaryBlue,
+      secondary: AppColors.charcoal,
       surface: AppColors.surfaceWhite,
       onSurface: AppColors.mainText,
       outline: AppColors.border,
@@ -78,7 +60,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
           color: AppColors.mainText,
-          fontSize: 18,
+          fontSize: 17,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
         ),
@@ -108,61 +90,67 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.6),
+          borderSide: const BorderSide(color: AppColors.primaryBlack, width: 1.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryBlue,
+          backgroundColor: AppColors.primaryBlack,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: 14,
-            letterSpacing: 0.1,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primaryBlue,
+          foregroundColor: AppColors.mainText,
           side: const BorderSide(color: AppColors.border),
           backgroundColor: AppColors.surfaceWhite,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.mainText,
+          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+        ),
+      ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surfaceWhite,
-        selectedColor: AppColors.paleBlue,
+        selectedColor: AppColors.primaryBlack,
         labelStyle: const TextStyle(color: AppColors.mainText, fontSize: 13),
+        secondaryLabelStyle: const TextStyle(color: Colors.white, fontSize: 13),
         side: const BorderSide(color: AppColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surfaceWhite,
-        indicatorColor: AppColors.paleBlue,
+        indicatorColor: AppColors.softGrey,
         surfaceTintColor: Colors.transparent,
-        height: 68,
+        height: 66,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? AppColors.primaryBlue : AppColors.secondaryText,
+            color: selected ? AppColors.primaryBlack : AppColors.secondaryText,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected ? AppColors.primaryBlue : AppColors.secondaryText,
+            color: selected ? AppColors.primaryBlack : AppColors.secondaryText,
             size: 22,
           );
         }),
@@ -170,9 +158,9 @@ class AppTheme {
       textTheme: const TextTheme(
         headlineSmall: TextStyle(
           color: AppColors.mainText,
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.3,
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
         ),
         titleLarge: TextStyle(
           color: AppColors.mainText,
@@ -196,21 +184,21 @@ class AppTheme {
 Color sourceTypeColor(String sourceType) {
   switch (sourceType.toLowerCase()) {
     case 'pdf':
-      return AppColors.errorRed;
+      return Colors.white;
     case 'txt':
-      return AppColors.successGreen;
+      return AppColors.mainText;
     default:
-      return AppColors.primaryBlue;
+      return AppColors.charcoal;
   }
 }
 
 Color sourceTypeBgColor(String sourceType) {
   switch (sourceType.toLowerCase()) {
     case 'pdf':
-      return AppColors.errorBg;
+      return AppColors.primaryBlack;
     case 'txt':
-      return AppColors.successBg;
+      return AppColors.border;
     default:
-      return AppColors.paleBlue;
+      return AppColors.softGrey;
   }
 }

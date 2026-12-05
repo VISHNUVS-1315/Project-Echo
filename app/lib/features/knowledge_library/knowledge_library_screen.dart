@@ -162,7 +162,7 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
                   decoration: InputDecoration(
                     hintText: 'Search by title, content, or project...',
                     prefixIcon: const Icon(Icons.search,
-                        color: AppColors.primaryBlue),
+                        color: AppColors.primaryBlack),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
                             onPressed: () {
@@ -245,7 +245,7 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.error_outline,
-                size: 48, color: AppColors.errorRed),
+                size: 48, color: AppColors.primaryBlack),
             const SizedBox(height: 12),
             Text(_error!, textAlign: TextAlign.center),
             const SizedBox(height: 14),

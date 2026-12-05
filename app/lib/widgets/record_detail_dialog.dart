@@ -73,6 +73,7 @@ class _RecordDetailDialogState extends State<_RecordDetailDialog> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final dialogWidth = screenWidth > 640 ? 560.0 : screenWidth * 0.9;
+    final srcType = _record?.sourceType ?? 'SOURCE';
 
     return Dialog(
       backgroundColor: AppColors.surfaceWhite,
@@ -97,13 +98,13 @@ class _RecordDetailDialogState extends State<_RecordDetailDialog> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.paleBlue,
+                      color: sourceTypeBgColor(srcType),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      (_record?.sourceType ?? 'SOURCE').toUpperCase(),
-                      style: const TextStyle(
-                        color: AppColors.primaryBlue,
+                      srcType.toUpperCase(),
+                      style: TextStyle(
+                        color: sourceTypeColor(srcType),
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
@@ -154,8 +155,8 @@ class _RecordDetailDialogState extends State<_RecordDetailDialog> {
                             children: [
                               Text(
                                 _error!,
-                                style:
-                                    const TextStyle(color: AppColors.errorRed),
+                                style: const TextStyle(
+                                    color: AppColors.errorText),
                               ),
                               const SizedBox(height: 12),
                               OutlinedButton(
@@ -170,7 +171,7 @@ class _RecordDetailDialogState extends State<_RecordDetailDialog> {
                               style: const TextStyle(
                                 color: AppColors.mainText,
                                 fontSize: 14,
-                                height: 1.55,
+                                height: 1.6,
                               ),
                             ),
                           ),
