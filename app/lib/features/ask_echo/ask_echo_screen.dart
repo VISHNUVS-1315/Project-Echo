@@ -143,7 +143,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ask Echo'),
+        title: const Text('Ask Recall'),
         actions: [
           PopupMenuButton<String>(
             onSelected: (value) {
@@ -253,7 +253,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                 ? const CircularProgressIndicator(
                     strokeWidth: 2,
                   )
-                : const Text('Ask Echo'),
+                : const Text('Ask Recall'),
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(double.infinity, 50),
             ),
