@@ -31,7 +31,6 @@ class _OverviewScreenState extends State<OverviewScreen> {
   String? _error;
   List<KnowledgeRecord> _records = [];
   List<ProjectSummary> _projects = [];
-  HealthStatus _health = HealthStatus.offline();
 
   @override
   void initState() {
@@ -52,15 +51,13 @@ class _OverviewScreenState extends State<OverviewScreen> {
     });
     try {
       final results = await Future.wait([
-        widget.apiService.checkHealthStatus(),
         widget.apiService.listRecords(),
         widget.apiService.listProjects(),
       ]);
       if (!mounted) return;
       setState(() {
-        _health = results[0] as HealthStatus;
-        _records = results[1] as List<KnowledgeRecord>;
-        _projects = results[2] as List<ProjectSummary>;
+        _records = results[0] as List<KnowledgeRecord>;
+        _projects = results[1] as List<ProjectSummary>;
         _loading = false;
       });
     } catch (e) {
@@ -167,9 +164,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
                   _buildCenteredHero(context),
                   const SizedBox(height: 22),
                   _buildComposerBox(context),
-                  const SizedBox(height: 14),
-                  _buildStarterChips(context),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 28),
                   if (_records.isEmpty)
                     _buildEmptyWorkspace(context)
                   else ...[
@@ -189,20 +184,6 @@ class _OverviewScreenState extends State<OverviewScreen> {
   Widget _buildCenteredHero(BuildContext context) {
     return Column(
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: const BoxDecoration(
-            color: AppColors.softGrey,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.auto_awesome,
-            size: 20,
-            color: AppColors.primaryBlack,
-          ),
-        ),
-        const SizedBox(height: 14),
         const Text(
           'What would you like to know?',
           textAlign: TextAlign.center,
@@ -220,28 +201,6 @@ class _OverviewScreenState extends State<OverviewScreen> {
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.secondaryText,
               ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
-          children: [
-            _MonochromePill(
-              icon: Icons.description_outlined,
-              label: '${_records.length} Records',
-            ),
-            _MonochromePill(
-              icon: Icons.folder_outlined,
-              label: '${_projects.length} Collections',
-            ),
-            _MonochromePill(
-              icon: _health.aiConfigured ? Icons.auto_awesome : Icons.search,
-              label: _health.aiConfigured
-                  ? 'AI Active (${_health.aiProvider})'
-                  : 'Search-only fallback',
-            ),
-          ],
         ),
       ],
     );
@@ -318,49 +277,6 @@ class _OverviewScreenState extends State<OverviewScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildStarterChips(BuildContext context) {
-    final prompts = [
-      'Why was the ETL pipeline adopted?',
-      'What is the system latency?',
-      'What are the Q2 goals?',
-    ];
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.center,
-      children: prompts.map((p) {
-        return OutlinedButton(
-          onPressed: () => widget.onOpenAskRecall(p),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  p,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.mainText,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              const Icon(Icons.arrow_forward,
-                  size: 13, color: AppColors.secondaryText),
-            ],
-          ),
-        );
-      }).toList(),
     );
   }
 
@@ -577,43 +493,6 @@ class _OverviewScreenState extends State<OverviewScreen> {
           );
         }),
       ],
-    );
-  }
-}
-
-class _MonochromePill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _MonochromePill({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceWhite,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: AppColors.primaryBlack),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppColors.mainText,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

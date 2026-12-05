@@ -169,8 +169,11 @@ class _RecallShellState extends State<RecallShell> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: _ConnectionBadge(health: _health, onTap: _checkBackend),
+            padding: const EdgeInsets.only(right: 14),
+            child: _ProfileButton(
+              health: _health,
+              onRefresh: _checkBackend,
+            ),
           ),
         ],
         bottom: const PreferredSize(
@@ -304,7 +307,11 @@ class _RecallShellState extends State<RecallShell> {
             const Divider(height: 1, color: AppColors.border),
             Padding(
               padding: const EdgeInsets.all(14),
-              child: _ConnectionBadge(health: _health, onTap: _checkBackend),
+              child: _ProfileButton(
+                health: _health,
+                onRefresh: _checkBackend,
+                expanded: true,
+              ),
             ),
           ],
         ),
@@ -313,47 +320,186 @@ class _RecallShellState extends State<RecallShell> {
   }
 }
 
-class _ConnectionBadge extends StatelessWidget {
+class _ProfileButton extends StatelessWidget {
   final HealthStatus? health;
-  final VoidCallback onTap;
+  final VoidCallback onRefresh;
+  final bool expanded;
 
-  const _ConnectionBadge({required this.health, required this.onTap});
+  const _ProfileButton({
+    required this.health,
+    required this.onRefresh,
+    this.expanded = false,
+  });
+
+  void _showProfileDialog(BuildContext context) {
+    final online = health?.healthy ?? false;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: AppColors.surfaceWhite,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const CircleAvatar(
+                      radius: 20,
+                      backgroundColor: AppColors.primaryBlack,
+                      child: Icon(Icons.person_outline,
+                          color: Colors.white, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Workspace Profile',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.mainText,
+                            ),
+                          ),
+                          Text(
+                            'Recall Team',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.secondaryText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                  ],
+                ),
+                const Divider(height: 24, color: AppColors.border),
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: online
+                            ? AppColors.primaryBlack
+                            : AppColors.secondaryText,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        online ? 'Backend Connected' : 'Backend Offline',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.mainText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Records: ${health?.recordsCount ?? 0}  •  Mode: ${(health?.aiConfigured ?? false) ? 'AI (${health!.aiProvider})' : 'Search-only'}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.secondaryText,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () {
+                        onRefresh();
+                        Navigator.of(ctx).pop();
+                      },
+                      child: const Text('Refresh'),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final online = health?.healthy ?? false;
+    if (expanded) {
+      return InkWell(
+        onTap: () => _showProfileDialog(context),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Row(
+            children: [
+              const CircleAvatar(
+                radius: 16,
+                backgroundColor: AppColors.primaryBlack,
+                child: Icon(Icons.person_outline,
+                    color: Colors.white, size: 17),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Workspace Profile',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.mainText,
+                      ),
+                    ),
+                    Text(
+                      'Recall Team',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.secondaryText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.more_horiz,
+                  size: 18, color: AppColors.secondaryText),
+            ],
+          ),
+        ),
+      );
+    }
+
     return InkWell(
-      onTap: onTap,
+      onTap: () => _showProfileDialog(context),
       borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceWhite,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: online ? AppColors.primaryBlack : AppColors.secondaryText,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              online ? 'Connected' : 'Offline',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: online ? AppColors.mainText : AppColors.secondaryText,
-              ),
-            ),
-          ],
-        ),
+      child: const CircleAvatar(
+        radius: 17,
+        backgroundColor: AppColors.primaryBlack,
+        child: Icon(Icons.person_outline, color: Colors.white, size: 18),
       ),
     );
   }
