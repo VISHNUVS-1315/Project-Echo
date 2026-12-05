@@ -143,7 +143,7 @@ void main() {
 
     await tester.enterText(
         find.byType(TextField), 'Why was the ETL pipeline adopted?');
-    await tester.tap(find.text('Ask'));
+    await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('sub-5-second latency'), findsNothing);
