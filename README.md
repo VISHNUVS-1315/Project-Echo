@@ -62,3 +62,6 @@ flutter test
 - Architecture & AI Retrieval: [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - Demo Walkthrough: [`demo/walkthrough.md`](demo/walkthrough.md)
 - Cloud Blueprint: [`render.yaml`](render.yaml)
+
+## Expanded file support
+Home has click-to-choose attachment categories, file-type search and AI selection. Documents, images, audio/video and code/data uploads are converted to searchable text. See [formats, limits and Docker deployment](backend/FILE_SUPPORT.md). The expanded runtime must be deployed before OCR/legacy Office/media features are available online.

@@ -1,5 +1,6 @@
 """Recall (Project Echo) Backend - AI Organizational Memory API."""
 
+import asyncio
 import io
 import json
 import os
@@ -12,6 +13,8 @@ from typing import Any, Dict, List, Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
+from file_ingestion import GROUPS, MAX_BYTES, ExtractionError, ExtractionUnavailable, extract_file
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
@@ -27,7 +30,8 @@ DB_PATH = Path(_db_env) if Path(_db_env).is_absolute() else BASE_DIR / _db_env
 _upload_env = os.getenv("ECHO_UPLOAD_DIR", "uploads")
 UPLOAD_DIR = Path(_upload_env) if Path(_upload_env).is_absolute() else BASE_DIR / _upload_env
 
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+MAX_UPLOAD_BYTES = MAX_BYTES
+EXTRACTION_LOCK = asyncio.Semaphore(1)
 
 
 def get_connection() -> sqlite3.Connection:
@@ -142,6 +146,7 @@ class QuestionRequest(BaseModel):
     project: Optional[str] = None
     history: List[ChatMessage] = Field(default_factory=list)
     ai_provider: Optional[str] = None
+    source_type: Optional[str] = Field(default=None, pattern=r"^(note|txt|pdf|document|spreadsheet|presentation|image|audio|video)$")
 
 
 class AnswerResponse(BaseModel):
@@ -419,6 +424,11 @@ async def delete_record(record_id: str):
         conn.execute("DELETE FROM timeline WHERE record_id = ?", (record_id,))
         conn.execute("DELETE FROM records WHERE id = ?", (record_id,))
         conn.commit()
+    if row["source_path"]:
+        uploaded = Path(row["source_path"])
+        # Only remove managed upload files, never a user-supplied source path.
+        if uploaded.parent.resolve() == UPLOAD_DIR.resolve() and uploaded.name.startswith(record_id + "."):
+            uploaded.unlink(missing_ok=True)
     return {"deleted": True, "id": record_id}
 
 
@@ -430,44 +440,47 @@ async def upload_file(
     entry_type: Optional[str] = Form("update"),
     file: UploadFile = File(...),
 ):
-    """Upload a UTF-8 TXT or text-based PDF file and store its extracted content."""
+    """Extract readable content before adding it to organizational memory."""
+    if not title.strip():
+        raise HTTPException(status_code=400, detail="Title cannot be empty.")
     filename = file.filename or "upload.txt"
-    ext = Path(filename).suffix.lower()
-    if ext not in (".txt", ".md", ".csv", ".pdf"):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported file type '{ext or 'none'}'. Supported types: .txt, .pdf",
-        )
-
-    raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-    if len(raw_bytes) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=400, detail="File exceeds 10 MB upload limit.")
-
-    if ext == ".pdf":
-        extracted = _extract_pdf_text(raw_bytes)
-        source_type = "pdf"
-    else:
-        extracted = _extract_txt_text(raw_bytes)
-        source_type = "txt"
-
+    try:
+        chunks = bytearray()
+        while chunk := await file.read(1024 * 1024):
+            chunks.extend(chunk)
+            if len(chunks) > MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="File exceeds the 50 MB upload limit.")
+        raw_bytes = bytes(chunks)
+        async with EXTRACTION_LOCK:
+            extracted, source_type, extraction_meta = await run_in_threadpool(extract_file, raw_bytes, filename)
+    except ExtractionUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ExtractionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        await file.close()
     rec_id = str(uuid.uuid4())
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    stored_path = UPLOAD_DIR / f"{rec_id}{ext}"
+    stored_path = UPLOAD_DIR / f"{rec_id}{Path(filename).suffix.lower()}"
     stored_path.write_bytes(raw_bytes)
+    try:
+        return _create_record_atomic(
+            title=title, content=extracted, source_type=source_type,
+            source_path=str(stored_path), project=project, date_recorded=date_recorded,
+            entry_type=entry_type or "update",
+            metadata={"original_filename": filename, "size_bytes": len(raw_bytes), **extraction_meta},
+            record_id=rec_id,
+        )
+    except Exception:
+        stored_path.unlink(missing_ok=True)
+        raise
 
-    return _create_record_atomic(
-        title=title,
-        content=extracted,
-        source_type=source_type,
-        source_path=str(stored_path),
-        project=project,
-        date_recorded=date_recorded,
-        entry_type=entry_type or "update",
-        metadata={"original_filename": filename, "size_bytes": len(raw_bytes)},
-        record_id=rec_id,
-    )
+
+@app.get("/file-formats/")
+async def file_formats():
+    return {"groups": GROUPS, "max_upload_bytes": MAX_UPLOAD_BYTES,
+            "max_media_seconds": 600, "max_pdf_pages": 50}
+
 
 
 @app.post("/questions/", response_model=AnswerResponse)
@@ -487,6 +500,8 @@ async def ask_question(question_req: QuestionRequest):
             rows = conn.execute("SELECT * FROM records").fetchall()
 
     records = [dict(r) for r in rows]
+    if question_req.source_type:
+        records = [r for r in records if r["source_type"].lower() == question_req.source_type]
     history_dicts = [{"role": m.role, "content": m.content} for m in question_req.history]
     passages = retrieve_passages(clean_q, records, history=history_dicts, top_k=5)
 
