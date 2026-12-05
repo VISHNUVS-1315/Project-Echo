@@ -17,4 +17,3 @@ defusedxml>=0.7,<1
 Pillow>=11,<13
 pytesseract>=0.3.13,<1
 pypdfium2>=4.30,<6
-faster-whisper>=1.1,<2

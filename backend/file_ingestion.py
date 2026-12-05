@@ -1,4 +1,5 @@
 """Bounded extraction of searchable content from documents, images and media."""
+import importlib.util
 import io
 import os
 import shutil
@@ -148,7 +149,25 @@ def _legacy(raw, ext):
             raise ExtractionError('Legacy Office conversion failed. Export to DOCX or PPTX and upload again.')
         return _office(converted.read_bytes(), target)
 
+def transcriber_available():
+    return importlib.util.find_spec('faster_whisper') is not None
+
+
+def format_availability():
+    available = {ext: True for values in GROUPS.values() for ext in values}
+    for ext in ('doc', 'ppt'):
+        available[ext] = bool(shutil.which('libreoffice'))
+    for ext in GROUPS['image']:
+        available[ext] = bool(shutil.which('tesseract'))
+    media_ready = bool(shutil.which('ffmpeg') and shutil.which('ffprobe') and transcriber_available())
+    for ext in GROUPS['audio'] + GROUPS['video']:
+        available[ext] = media_ready
+    return available
+
+
 def _media(raw, ext):
+    if not transcriber_available():
+        raise ExtractionUnavailable('Audio/video speech extraction is not enabled on this free backend. Upload a TXT/SRT transcript, or configure the optional media runtime.')
     with tempfile.TemporaryDirectory() as directory:
         source = Path(directory) / f'input.{ext}'
         source.write_bytes(raw)

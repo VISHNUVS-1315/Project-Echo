@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
-from file_ingestion import GROUPS, MAX_BYTES, ExtractionError, ExtractionUnavailable, extract_file
+from file_ingestion import GROUPS, MAX_BYTES, ExtractionError, ExtractionUnavailable, extract_file, format_availability
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
@@ -478,7 +478,7 @@ async def upload_file(
 
 @app.get("/file-formats/")
 async def file_formats():
-    return {"groups": GROUPS, "max_upload_bytes": MAX_UPLOAD_BYTES,
+    return {"groups": GROUPS, "available_extensions": format_availability(), "max_upload_bytes": MAX_UPLOAD_BYTES,
             "max_media_seconds": 600, "max_pdf_pages": 50}
 
 

@@ -87,6 +87,7 @@ def test_media_demux_with_mock_transcription(tmp_path, monkeypatch):
         pytest.skip('ffmpeg not installed')
     media = tmp_path / 'clip.mp4'
     subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', '-c:a', 'aac', str(media)], check=True)
+    monkeypatch.setattr(ingestion, 'transcriber_available', lambda: True)
     run = ingestion._run
     def transcribe(args, timeout=90):
         if args[0] == sys.executable:
@@ -143,3 +144,12 @@ def test_docx_upload_search_and_delete(tmp_path, monkeypatch):
     assert uploaded.exists()
     assert client.delete('/records/' + record['id']).status_code == 200
     assert not uploaded.exists()
+
+
+def test_free_profile_reports_media_unavailable(monkeypatch):
+    import file_ingestion as ingestion
+    monkeypatch.setattr(ingestion, 'transcriber_available', lambda: False)
+    assert ingestion.format_availability()['mp4'] is False
+    assert ingestion.format_availability()['docx'] is True
+    with pytest.raises(ExtractionUnavailable, match='free backend'):
+        ingestion.extract_file(b'not a recording', 'clip.mp4')

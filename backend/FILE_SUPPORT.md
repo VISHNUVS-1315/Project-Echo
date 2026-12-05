@@ -28,3 +28,7 @@ This is a defined set of readable formats, not a claim that every binary format 
 ## Verification
 
 `python -m pytest backend/tests -q` creates DOCX/XLSX/PPTX, OpenDocument and RTF fixtures, runs real image and scanned-PDF OCR when Tesseract is installed, verifies actual FFmpeg demux with a mocked transcription worker, and checks type-scoped Q&A. These tests do not establish real Whisper recognition accuracy or validate every listed container/legacy Office variant. Test real recordings and representative DOC/PPT/XLS files in the Docker runtime before production use.
+
+## Free deployment profile
+
+The existing Render native Python free service installs requirements.txt, which omits the local speech-model engine. Plain-text PDF, modern Office, spreadsheet and text/code ingestion work without native executables. OCR and legacy DOC/PPT require installed native tools; local audio/video transcription requires requirements-media.txt, FFmpeg and a model. GET /file-formats/ reports available_extensions for the actual server. Missing features return a clear 503 error. Free service storage is ephemeral and may reset after restarts/redeploys. No generative AI API key is bundled or provisioned; until one is configured, answers use the labelled search-only fallback.
