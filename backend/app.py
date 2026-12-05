@@ -1,6 +1,7 @@
 """Recall (Project Echo) Backend - AI Organizational Memory API."""
 
 import asyncio
+import hashlib
 import io
 import json
 import os
@@ -11,7 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 from file_ingestion import GROUPS, MAX_BYTES, ExtractionError, ExtractionUnavailable, extract_file
@@ -80,8 +81,20 @@ def init_db() -> None:
         if "project" not in cols:
             conn.execute("ALTER TABLE timeline ADD COLUMN project TEXT")
 
+        # Migrate older DBs that lacked record status/filename/hash columns
+        rec_cols = {row["name"] for row in conn.execute("PRAGMA table_info(records)").fetchall()}
+        if "filename" not in rec_cols:
+            conn.execute("ALTER TABLE records ADD COLUMN filename TEXT")
+        if "status" not in rec_cols:
+            conn.execute("ALTER TABLE records ADD COLUMN status TEXT NOT NULL DEFAULT 'ready'")
+        if "file_hash" not in rec_cols:
+            conn.execute("ALTER TABLE records ADD COLUMN file_hash TEXT")
+        if "error_message" not in rec_cols:
+            conn.execute("ALTER TABLE records ADD COLUMN error_message TEXT")
+
         conn.execute("CREATE INDEX IF NOT EXISTS idx_records_project ON records(project)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_records_date ON records(date_added)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_records_hash ON records(file_hash)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_timeline_record ON timeline(record_id)")
         conn.commit()
 
@@ -119,6 +132,9 @@ class Record(BaseModel):
     content: str
     source_type: str
     source_path: Optional[str] = None
+    filename: Optional[str] = None
+    status: str = "ready"
+    error_message: Optional[str] = None
     project: Optional[str] = None
     date_added: str
     date_recorded: Optional[str] = None
@@ -189,12 +205,16 @@ def _row_to_record(row: sqlite3.Row, forgotten: Optional[List[Dict[str, Any]]] =
             meta = json.loads(row["metadata"])
         except json.JSONDecodeError:
             meta = {}
+    row_keys = row.keys()
     return Record(
         id=row["id"],
         title=row["title"],
         content=row["content"],
         source_type=row["source_type"],
         source_path=row["source_path"],
+        filename=row["filename"] if "filename" in row_keys else meta.get("original_filename"),
+        status=(row["status"] if "status" in row_keys and row["status"] else "ready"),
+        error_message=row["error_message"] if "error_message" in row_keys else None,
         project=row["project"],
         date_added=row["date_added"],
         date_recorded=row["date_recorded"],
@@ -246,6 +266,10 @@ def _create_record_atomic(
     entry_type: str = "update",
     metadata: Optional[Dict[str, Any]] = None,
     record_id: Optional[str] = None,
+    filename: Optional[str] = None,
+    status: str = "ready",
+    file_hash: Optional[str] = None,
+    error_message: Optional[str] = None,
 ) -> Record:
     clean_title = title.strip()
     clean_content = content.strip()
@@ -266,18 +290,20 @@ def _create_record_atomic(
         meta["source_path"] = source_path
 
     with get_connection() as conn:
-        existing_rows = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT id, title, content, source_type, source_path, project, date_added, date_recorded FROM records"
-            ).fetchall()
-        ]
-        forgotten = find_forgotten_knowledge(clean_title, clean_content, existing_rows, exclude_id=rec_id)
+        forgotten: List[Dict[str, Any]] = []
+        if status == "ready":
+            existing_rows = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT id, title, content, source_type, source_path, project, date_added, date_recorded FROM records WHERE status = 'ready'"
+                ).fetchall()
+            ]
+            forgotten = find_forgotten_knowledge(clean_title, clean_content, existing_rows, exclude_id=rec_id)
 
         conn.execute(
             """
-            INSERT INTO records (id, title, content, source_type, source_path, project, date_added, date_recorded, metadata)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO records (id, title, content, source_type, source_path, filename, status, file_hash, error_message, project, date_added, date_recorded, metadata)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 rec_id,
@@ -285,27 +311,32 @@ def _create_record_atomic(
                 clean_content,
                 source_type,
                 source_path,
+                filename or meta.get("original_filename"),
+                status,
+                file_hash,
+                error_message,
                 clean_project,
                 date_added,
                 clean_date_rec,
                 json.dumps(meta),
             ),
         )
-        conn.execute(
-            """
-            INSERT INTO timeline (id, record_id, title, date, type, content, project)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                str(uuid.uuid4()),
-                rec_id,
-                clean_title,
-                clean_date_rec,
-                timeline_type,
-                clean_content[:240],
-                clean_project,
-            ),
-        )
+        if status == "ready":
+            conn.execute(
+                """
+                INSERT INTO timeline (id, record_id, title, date, type, content, project)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(uuid.uuid4()),
+                    rec_id,
+                    clean_title,
+                    clean_date_rec,
+                    timeline_type,
+                    clean_content[:240],
+                    clean_project,
+                ),
+            )
         conn.commit()
         row = conn.execute("SELECT * FROM records WHERE id = ?", (rec_id,)).fetchone()
 
@@ -432,12 +463,66 @@ async def delete_record(record_id: str):
     return {"deleted": True, "id": record_id}
 
 
+async def _process_upload_background(
+    rec_id: str,
+    raw_bytes: bytes,
+    filename: str,
+    title: str,
+    project: Optional[str],
+    date_recorded: Optional[str],
+    entry_type: str,
+    stored_path: Path,
+) -> None:
+    """Background extraction task for slow multimodal/media uploads."""
+    try:
+        async with EXTRACTION_LOCK:
+            extracted, extracted_type, extraction_meta = await run_in_threadpool(extract_file, raw_bytes, filename)
+        with get_connection() as conn:
+            row = conn.execute("SELECT metadata, date_recorded, project FROM records WHERE id = ?", (rec_id,)).fetchone()
+            if not row:
+                return
+            meta = json.loads(row["metadata"] or "{}")
+            meta.update(extraction_meta)
+            clean_date_rec = row["date_recorded"] or _utc_now_str()[:10]
+            clean_project = row["project"]
+            conn.execute(
+                "UPDATE records SET content = ?, source_type = ?, status = 'ready', error_message = NULL, metadata = ? WHERE id = ?",
+                (extracted, extracted_type, json.dumps(meta), rec_id),
+            )
+            conn.execute(
+                """
+                INSERT INTO timeline (id, record_id, title, date, type, content, project)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(uuid.uuid4()),
+                    rec_id,
+                    title.strip(),
+                    clean_date_rec,
+                    entry_type if entry_type in ("decision", "meeting", "update") else "update",
+                    extracted[:240],
+                    clean_project,
+                ),
+            )
+            conn.commit()
+    except Exception as exc:
+        with get_connection() as conn:
+            conn.execute(
+                "UPDATE records SET status = 'failed', error_message = ? WHERE id = ?",
+                (str(exc), rec_id),
+            )
+            conn.commit()
+
+
 @app.post("/upload/", response_model=Record, status_code=201)
 async def upload_file(
+    response: Response,
+    background_tasks: BackgroundTasks,
     title: str = Form(...),
     project: Optional[str] = Form(None),
     date_recorded: Optional[str] = Form(None),
     entry_type: Optional[str] = Form("update"),
+    async_process: bool = Form(False),
     file: UploadFile = File(...),
 ):
     """Extract readable content before adding it to organizational memory."""
@@ -451,25 +536,109 @@ async def upload_file(
             if len(chunks) > MAX_UPLOAD_BYTES:
                 raise HTTPException(status_code=413, detail="File exceeds the 50 MB upload limit.")
         raw_bytes = bytes(chunks)
+    finally:
+        await file.close()
+
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Upload must be non-empty and no larger than 50 MB.")
+
+    file_hash = hashlib.sha256(raw_bytes).hexdigest()
+    rec_id = str(uuid.uuid4())
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    stored_path = UPLOAD_DIR / f"{rec_id}{Path(filename).suffix.lower()}"
+
+    # Avoid repeated AI/OCR processing of unchanged files
+    with get_connection() as conn:
+        cached = conn.execute(
+            "SELECT content, source_type, metadata FROM records WHERE file_hash = ? AND status = 'ready' LIMIT 1",
+            (file_hash,),
+        ).fetchone()
+
+    if cached:
+        cached_meta = json.loads(cached["metadata"] or "{}")
+        stored_path.write_bytes(raw_bytes)
+        try:
+            return _create_record_atomic(
+                title=title,
+                content=cached["content"],
+                source_type=cached["source_type"],
+                source_path=str(stored_path),
+                project=project,
+                date_recorded=date_recorded,
+                entry_type=entry_type or "update",
+                metadata={
+                    "original_filename": filename,
+                    "size_bytes": len(raw_bytes),
+                    "extraction_method": cached_meta.get("extraction_method", "cached"),
+                    "reused_extraction": True,
+                },
+                record_id=rec_id,
+                filename=filename,
+                status="ready",
+                file_hash=file_hash,
+            )
+        except Exception:
+            stored_path.unlink(missing_ok=True)
+            raise
+
+    if async_process:
+        from file_ingestion import source_type as detect_group
+        try:
+            detected_group = detect_group(filename)
+        except ExtractionError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        stored_path.write_bytes(raw_bytes)
+        rec = _create_record_atomic(
+            title=title,
+            content="Processing uploaded file...",
+            source_type=detected_group,
+            source_path=str(stored_path),
+            project=project,
+            date_recorded=date_recorded,
+            entry_type=entry_type or "update",
+            metadata={"original_filename": filename, "size_bytes": len(raw_bytes)},
+            record_id=rec_id,
+            filename=filename,
+            status="processing",
+            file_hash=file_hash,
+        )
+        background_tasks.add_task(
+            _process_upload_background,
+            rec_id,
+            raw_bytes,
+            filename,
+            title,
+            project,
+            date_recorded,
+            entry_type or "update",
+            stored_path,
+        )
+        response.status_code = 202
+        return rec
+
+    try:
         async with EXTRACTION_LOCK:
-            extracted, source_type, extraction_meta = await run_in_threadpool(extract_file, raw_bytes, filename)
+            extracted, extracted_type, extraction_meta = await run_in_threadpool(extract_file, raw_bytes, filename)
     except ExtractionUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ExtractionError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    finally:
-        await file.close()
-    rec_id = str(uuid.uuid4())
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    stored_path = UPLOAD_DIR / f"{rec_id}{Path(filename).suffix.lower()}"
+
     stored_path.write_bytes(raw_bytes)
     try:
         return _create_record_atomic(
-            title=title, content=extracted, source_type=source_type,
-            source_path=str(stored_path), project=project, date_recorded=date_recorded,
+            title=title,
+            content=extracted,
+            source_type=extracted_type,
+            source_path=str(stored_path),
+            project=project,
+            date_recorded=date_recorded,
             entry_type=entry_type or "update",
             metadata={"original_filename": filename, "size_bytes": len(raw_bytes), **extraction_meta},
             record_id=rec_id,
+            filename=filename,
+            status="ready",
+            file_hash=file_hash,
         )
     except Exception:
         stored_path.unlink(missing_ok=True)
@@ -493,13 +662,21 @@ async def ask_question(question_req: QuestionRequest):
     with get_connection() as conn:
         if question_req.project and question_req.project.strip() and question_req.project.strip().lower() != "all projects":
             rows = conn.execute(
-                "SELECT * FROM records WHERE project = ?",
+                "SELECT * FROM records WHERE project = ? AND status = 'ready'",
                 (question_req.project.strip(),),
             ).fetchall()
         else:
-            rows = conn.execute("SELECT * FROM records").fetchall()
+            rows = conn.execute("SELECT * FROM records WHERE status = 'ready'").fetchall()
 
-    records = [dict(r) for r in rows]
+    records = []
+    for r in rows:
+        d = dict(r)
+        if isinstance(d.get("metadata"), str):
+            try:
+                d["metadata"] = json.loads(d["metadata"])
+            except Exception:
+                d["metadata"] = {}
+        records.append(d)
     if question_req.source_type:
         records = [r for r in records if r["source_type"].lower() == question_req.source_type]
     history_dicts = [{"role": m.role, "content": m.content} for m in question_req.history]
@@ -522,6 +699,8 @@ async def ask_question(question_req: QuestionRequest):
         {
             "record_id": p["record_id"],
             "title": p["title"],
+            "filename": p.get("filename"),
+            "location": p.get("location"),
             "source_type": p["source_type"],
             "source_path": p["source_path"],
             "project": p["project"],

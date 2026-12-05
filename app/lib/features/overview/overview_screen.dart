@@ -235,7 +235,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             key: const ValueKey('home-file-type'),
-            value: _sourceType ?? 'all',
+            initialValue: _sourceType ?? 'all',
             decoration: const InputDecoration(labelText: 'Search file type'),
             items: [
               for (final group in {...FileFormats.labels, 'note': 'Notes'}.entries)

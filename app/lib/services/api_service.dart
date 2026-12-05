@@ -217,6 +217,7 @@ class ApiService {
     String? project,
     String? dateRecorded,
     String entryType = 'update',
+    bool asyncProcess = false,
   }) async {
     final uri = Uri.parse('$baseUrl/upload/');
     final request = http.MultipartRequest('POST', uri);
@@ -228,6 +229,9 @@ class ApiService {
       request.fields['date_recorded'] = dateRecorded.trim();
     }
     request.fields['entry_type'] = entryType;
+    if (asyncProcess) {
+      request.fields['async_process'] = 'true';
+    }
     request.files.add(
       http.MultipartFile.fromBytes('file', bytes, filename: filename),
     );
@@ -237,7 +241,9 @@ class ApiService {
         final streamed = await _client.send(request);
         return http.Response.fromStream(streamed);
       })().timeout(const Duration(minutes: 6));
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.statusCode == 200 ||
+          response.statusCode == 201 ||
+          response.statusCode == 202) {
         return KnowledgeRecord.fromJson(
             jsonDecode(response.body) as Map<String, dynamic>);
       }

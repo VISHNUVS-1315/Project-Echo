@@ -257,3 +257,78 @@ def test_question_source_type_scope_and_validation(client):
     }).json()
     assert missing["insufficient_evidence"] is True
     assert missing["references"] == []
+
+
+def test_async_upload_dedup_citations_and_gemini_multimodal(client, monkeypatch):
+    tc, _ = client
+
+    # 1. Structured citation with Page marker and filename
+    pdf_bytes = _make_minimal_pdf("Latency target is under 4 seconds for Project Echo.")
+    up1 = tc.post(
+        "/upload/",
+        data={"title": "Echo Latency PDF", "project": "Echo"},
+        files={"file": ("latency_spec.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert up1.status_code == 201
+    r1 = up1.json()
+    assert r1["status"] == "ready"
+    assert r1["filename"] == "latency_spec.pdf"
+
+    ans = tc.post(
+        "/questions/",
+        json={"question": "What is the latency target for Project Echo?"},
+    ).json()
+    assert ans["references"][0]["filename"] == "latency_spec.pdf"
+    assert ans["references"][0]["location"] == "Page 1"
+
+    # 2. Unchanged file reuses extraction without re-running parser/AI
+    up2 = tc.post(
+        "/upload/",
+        data={"title": "Echo Latency PDF Copy", "project": "Echo"},
+        files={"file": ("latency_copy.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert up2.status_code == 201
+    assert up2.json()["metadata"].get("reused_extraction") is True
+
+    # 3. Background async_process=true returns 202 and completes to ready
+    import time
+    up_async = tc.post(
+        "/upload/",
+        data={"title": "Async Spec", "async_process": "true"},
+        files={"file": ("async_notes.txt", b"Async background extraction verified.", "text/plain")},
+    )
+    assert up_async.status_code == 202
+    rec_id = up_async.json()["id"]
+    assert up_async.json()["status"] == "processing"
+
+    final_status = "processing"
+    for _ in range(20):
+        polled = tc.get(f"/records/{rec_id}").json()
+        final_status = polled["status"]
+        if final_status in ("ready", "failed"):
+            break
+        time.sleep(0.05)
+    assert final_status == "ready"
+
+    # 4. Mocked Gemini multimodal image understanding
+    import io
+    from PIL import Image
+    import file_ingestion
+
+    img_buf = io.BytesIO()
+    Image.new("RGB", (40, 40), color=(255, 255, 255)).save(img_buf, format="PNG")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("AI_PROVIDER", "auto")
+    monkeypatch.setattr(
+        file_ingestion,
+        "extract_multimodal_with_gemini",
+        lambda raw, mime, prompt: ("Architecture diagram shows FastAPI -> SQLite.", "gemini_multimodal:gemini-3.5-flash-lite"),
+    )
+    img_resp = tc.post(
+        "/upload/",
+        data={"title": "Architecture Diagram"},
+        files={"file": ("diagram.png", img_buf.getvalue(), "image/png")},
+    )
+    assert img_resp.status_code == 201
+    assert img_resp.json()["source_type"] == "image"
+    assert "FastAPI -> SQLite" in img_resp.json()["content"]

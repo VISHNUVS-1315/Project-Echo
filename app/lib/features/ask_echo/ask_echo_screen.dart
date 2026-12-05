@@ -483,13 +483,23 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                             children: turn.response.references.map((ref) {
                               final title =
                                   (ref['title'] as String?) ?? 'Source Record';
+                              final filename = ref['filename'] as String?;
+                              final location = ref['location'] as String?;
+                              final label = [
+                                if (filename != null && filename.isNotEmpty)
+                                  filename
+                                else
+                                  title,
+                                if (location != null && location.isNotEmpty)
+                                  location,
+                              ].join(' · ');
                               final recId =
                                   (ref['record_id'] as String?) ?? '';
                               return ActionChip(
                                 avatar: const Icon(Icons.article_outlined,
                                     size: 14, color: AppColors.primaryBlack),
                                 label: Text(
-                                  title,
+                                  label,
                                   style: const TextStyle(fontSize: 12),
                                 ),
                                 onPressed: recId.isEmpty

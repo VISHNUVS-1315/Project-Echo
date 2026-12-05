@@ -34,6 +34,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
   String? _selectedFilename;
   Uint8List? _selectedFileBytes;
   bool _submitting = false;
+  String? _uploadStatus;
   String? _error;
   KnowledgeRecord? _lastSaved;
 
@@ -108,16 +109,22 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
 
     setState(() {
       _submitting = true;
+      _uploadStatus = _isUploadMode ? 'Uploading file...' : 'Saving note...';
       _error = null;
     });
 
     try {
-      final KnowledgeRecord saved;
+      KnowledgeRecord saved;
       final project = _projectController.text.trim().isEmpty
           ? null
           : _projectController.text.trim();
 
       if (_isUploadMode) {
+        final ext = _selectedFilename!.split('.').last.toLowerCase();
+        final isSlowFile = const {
+          'pdf', 'png', 'jpg', 'jpeg', 'webp', 'bmp', 'tif', 'tiff', 'gif',
+          'mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'mp4', 'mov', 'webm', 'avi',
+        }.contains(ext);
         saved = await widget.apiService.uploadFile(
           title: title,
           bytes: _selectedFileBytes!,
@@ -125,7 +132,24 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
           project: project,
           dateRecorded: _dateRecorded,
           entryType: _entryType,
+          asyncProcess: isSlowFile,
         );
+        if (saved.status == 'processing') {
+          if (mounted) {
+            setState(() => _uploadStatus = 'Processing file...');
+          }
+          for (var i = 0; i < 60; i++) {
+            await Future<void>.delayed(const Duration(seconds: 2));
+            saved = await widget.apiService.getRecord(saved.id);
+            if (saved.status == 'ready' || saved.status == 'failed') break;
+          }
+          if (saved.status == 'failed') {
+            throw Exception(saved.errorMessage ?? 'File processing failed.');
+          }
+          if (saved.status != 'ready') {
+            throw Exception('File is still processing in background.');
+          }
+        }
       } else {
         saved = await widget.apiService.createRecord(
           title: title,
@@ -142,6 +166,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
       _contentController.clear();
       setState(() {
         _submitting = false;
+        _uploadStatus = 'Ready';
         _selectedFilename = null;
         _selectedFileBytes = null;
         _lastSaved = saved;
@@ -154,6 +179,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
+        _uploadStatus = 'Failed';
         _error = e.toString();
       });
     }
@@ -321,6 +347,23 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
                             ],
                           ),
                         ),
+                      if (_uploadStatus != null && _error == null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.softGrey,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Status: $_uploadStatus',
+                            style: const TextStyle(
+                                color: AppColors.mainText,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
                       if (_error != null) ...[
                         const SizedBox(height: 12),
                         Container(

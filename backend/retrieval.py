@@ -95,6 +95,12 @@ def build_contextual_query(
     return question.strip(), combined
 
 
+def _extract_location(passage: str) -> Optional[str]:
+    """Extract page, slide, sheet, or timestamp marker from a passage."""
+    m = re.search(r"\[(Page \d+|Slide \d+|Sheet: [^\]]+|\d{1,2}:\d{2}(?::\d{2})?)\]", passage)
+    return m.group(1) if m else None
+
+
 def retrieve_passages(
     question: str,
     records: Sequence[Dict[str, Any]],
@@ -117,12 +123,14 @@ def retrieve_passages(
                 {
                     "record_id": rec["id"],
                     "title": title,
+                    "filename": rec.get("filename") or (rec.get("metadata") or {}).get("original_filename"),
                     "source_type": rec.get("source_type", "note"),
                     "source_path": rec.get("source_path"),
                     "project": rec.get("project"),
                     "date_recorded": rec.get("date_recorded"),
                     "date_added": rec.get("date_added"),
                     "chunk_index": idx,
+                    "location": _extract_location(chunk),
                     "passage": chunk,
                     "tokens": stemmed_tokens(f"{title} {chunk}"),
                     "title_tokens": set(stemmed_tokens(title)),
@@ -180,6 +188,8 @@ def retrieve_passages(
             {
                 "record_id": p["record_id"],
                 "title": p["title"],
+                "filename": p.get("filename"),
+                "location": p.get("location"),
                 "source_type": p["source_type"],
                 "source_path": p["source_path"],
                 "project": p["project"],

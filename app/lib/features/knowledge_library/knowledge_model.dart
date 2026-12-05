@@ -36,6 +36,9 @@ class KnowledgeRecord {
   final String content;
   final String sourceType;
   final String? sourcePath;
+  final String? filename;
+  final String status;
+  final String? errorMessage;
   final String? project;
   final String dateAdded;
   final String? dateRecorded;
@@ -48,6 +51,9 @@ class KnowledgeRecord {
     required this.content,
     required this.sourceType,
     this.sourcePath,
+    this.filename,
+    this.status = 'ready',
+    this.errorMessage,
     this.project,
     required this.dateAdded,
     this.dateRecorded,
@@ -63,6 +69,9 @@ class KnowledgeRecord {
       content: json['content'] as String,
       sourceType: json['source_type'] as String,
       sourcePath: json['source_path'] as String?,
+      filename: json['filename'] as String?,
+      status: (json['status'] as String?) ?? 'ready',
+      errorMessage: json['error_message'] as String?,
       project: json['project'] as String?,
       dateAdded: json['date_added'] as String,
       dateRecorded: json['date_recorded'] as String?,
