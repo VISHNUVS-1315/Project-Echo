@@ -148,86 +148,88 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
   }
 
   Widget _buildFilterBar() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Search by title, content, or project...',
-                      prefixIcon: const Icon(Icons.search,
-                          color: AppColors.secondaryText),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                _loadData();
-                              },
-                              icon: const Icon(Icons.clear, size: 18),
-                            )
-                          : null,
+    return Container(
+      decoration: AppDecorations.elevatedCard(radius: 14),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Search by title, content, or project...',
+                    prefixIcon: const Icon(Icons.search,
+                        color: AppColors.primaryBlue),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              _loadData();
+                            },
+                            icon: const Icon(Icons.clear, size: 18),
+                          )
+                        : null,
+                  ),
+                  onSubmitted: (_) => _loadData(),
+                ),
+              ),
+              const SizedBox(width: 10),
+              ElevatedButton(
+                onPressed: _loadData,
+                child: const Text('Filter'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (_projects.length > 1)
+                DropdownButtonHideUnderline(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: AppColors.border),
+                      borderRadius: BorderRadius.circular(10),
+                      color: AppColors.surfaceWhite,
                     ),
-                    onSubmitted: (_) => _loadData(),
+                    child: DropdownButton<String>(
+                      value: _selectedProject,
+                      isDense: true,
+                      isExpanded: true,
+                      items: _projects
+                          .map((p) => DropdownMenuItem(
+                              value: p,
+                              child: Text(p, overflow: TextOverflow.ellipsis)))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _selectedProject = value);
+                        _loadData();
+                      },
+                    ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: _loadData,
-                  child: const Text('Filter'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (_projects.length > 1)
-                  DropdownButtonHideUnderline(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.border),
-                        borderRadius: BorderRadius.circular(8),
-                        color: AppColors.surfaceWhite,
-                      ),
-                      child: DropdownButton<String>(
-                        value: _selectedProject,
-                        isDense: true,
-                        items: _projects
-                            .map((p) =>
-                                DropdownMenuItem(value: p, child: Text(p)))
-                            .toList(),
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setState(() => _selectedProject = value);
-                          _loadData();
-                        },
-                      ),
-                    ),
-                  ),
-                ...['All', 'Note', 'TXT', 'PDF'].map((type) {
-                  final selected = _selectedSourceType == type;
-                  return ChoiceChip(
-                    label: Text(type),
-                    selected: selected,
-                    onSelected: (_) {
-                      setState(() => _selectedSourceType = type);
-                      _loadData();
-                    },
-                  );
-                }),
-              ],
-            ),
-          ],
-        ),
+              ...['All', 'Note', 'TXT', 'PDF'].map((type) {
+                final selected = _selectedSourceType == type;
+                return ChoiceChip(
+                  label: Text(type),
+                  selected: selected,
+                  onSelected: (_) {
+                    setState(() => _selectedSourceType = type);
+                    _loadData();
+                  },
+                );
+              }),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -258,20 +260,24 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
 
     if (_records.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.folder_open_outlined,
-                size: 52, color: AppColors.secondaryText),
-            const SizedBox(height: 12),
-            Text('No matching documents',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 6),
-            Text(
-              'Try clearing filters or adding a new record.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: AppDecorations.elevatedCard(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.folder_open_outlined,
+                  size: 48, color: AppColors.secondaryText),
+              const SizedBox(height: 12),
+              Text('No matching documents',
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 6),
+              Text(
+                'Try clearing filters or adding a new record.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -283,80 +289,112 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
         separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           final record = _records[index];
-          return Card(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => showOriginalRecordDialog(
-                context,
-                apiService: widget.apiService,
-                recordId: record.id,
-                initialRecord: record,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.paleBlue,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            record.sourceType.toUpperCase(),
-                            style: const TextStyle(
-                              color: AppColors.primaryBlue,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+          return Container(
+            decoration: AppDecorations.elevatedCard(radius: 14),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => showOriginalRecordDialog(
+                  context,
+                  apiService: widget.apiService,
+                  recordId: record.id,
+                  initialRecord: record,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: sourceTypeBgColor(record.sourceType),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              record.sourceType.toUpperCase(),
+                              style: TextStyle(
+                                color: sourceTypeColor(record.sourceType),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            record.title,
-                            style: Theme.of(context).textTheme.titleMedium,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              record.title,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
-                        ),
-                        const Icon(Icons.open_in_new,
-                            size: 16, color: AppColors.secondaryText),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      record.content,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: AppColors.secondaryText),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          'Project: ${record.project ?? 'Uncategorized'}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        Text(
-                          'Date: ${record.dateRecorded ?? record.dateAdded.split(' ').first}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ],
+                          const Icon(Icons.open_in_new,
+                              size: 16, color: AppColors.secondaryText),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        record.content,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: AppColors.secondaryText,
+                              height: 1.45,
+                            ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        children: [
+                          _MetaTag(
+                            icon: Icons.folder_outlined,
+                            text: record.project ?? 'Uncategorized',
+                          ),
+                          _MetaTag(
+                            icon: Icons.calendar_today_outlined,
+                            text: record.dateRecorded ??
+                                record.dateAdded.split(' ').first,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _MetaTag extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _MetaTag({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.canvasBackground,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: AppColors.secondaryText),
+          const SizedBox(width: 5),
+          Text(text, style: Theme.of(context).textTheme.bodySmall),
+        ],
       ),
     );
   }

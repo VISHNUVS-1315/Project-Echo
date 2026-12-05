@@ -87,13 +87,13 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
             return Dialog(
               backgroundColor: AppColors.surfaceWhite,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 side: const BorderSide(color: AppColors.border),
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(22),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -282,53 +282,56 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 280,
-                        child: TextField(
-                          controller: _searchController,
-                          decoration: const InputDecoration(
-                            hintText: 'Filter timeline...',
-                            prefixIcon: Icon(Icons.search,
-                                color: AppColors.secondaryText),
+              Container(
+                decoration: AppDecorations.elevatedCard(radius: 14),
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 280,
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: const InputDecoration(
+                          hintText: 'Filter timeline...',
+                          prefixIcon: Icon(Icons.search,
+                              color: AppColors.primaryBlue),
+                        ),
+                        onChanged: (v) =>
+                            setState(() => _searchQuery = v.trim()),
+                      ),
+                    ),
+                    if (_projects.length > 1)
+                      DropdownButtonHideUnderline(
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 220),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: AppColors.border),
+                            borderRadius: BorderRadius.circular(10),
+                            color: AppColors.surfaceWhite,
                           ),
-                          onChanged: (v) =>
-                              setState(() => _searchQuery = v.trim()),
+                          child: DropdownButton<String>(
+                            value: _selectedProject,
+                            isDense: true,
+                            isExpanded: true,
+                            items: _projects
+                                .map((p) => DropdownMenuItem(
+                                    value: p,
+                                    child: Text(p,
+                                        overflow: TextOverflow.ellipsis)))
+                                .toList(),
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() => _selectedProject = value);
+                              _loadTimeline();
+                            },
+                          ),
                         ),
                       ),
-                      if (_projects.length > 1)
-                        DropdownButtonHideUnderline(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: AppColors.border),
-                              borderRadius: BorderRadius.circular(8),
-                              color: AppColors.surfaceWhite,
-                            ),
-                            child: DropdownButton<String>(
-                              value: _selectedProject,
-                              isDense: true,
-                              items: _projects
-                                  .map((p) => DropdownMenuItem(
-                                      value: p, child: Text(p)))
-                                  .toList(),
-                              onChanged: (value) {
-                                if (value == null) return;
-                                setState(() => _selectedProject = value);
-                                _loadTimeline();
-                              },
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
               const SizedBox(height: 16),
@@ -354,9 +357,14 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
                           )
                         : filtered.isEmpty
                             ? Center(
-                                child: Text(
-                                  'No dated memory entries yet.',
-                                  style: Theme.of(context).textTheme.bodyMedium,
+                                child: Container(
+                                  padding: const EdgeInsets.all(24),
+                                  decoration: AppDecorations.elevatedCard(),
+                                  child: Text(
+                                    'No dated memory entries yet.',
+                                    style:
+                                        Theme.of(context).textTheme.bodyMedium,
+                                  ),
                                 ),
                               )
                             : RefreshIndicator(
@@ -364,127 +372,167 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
                                 child: ListView.separated(
                                   itemCount: filtered.length,
                                   separatorBuilder: (context, index) =>
-                                      const SizedBox(height: 10),
+                                      const SizedBox(height: 12),
                                   itemBuilder: (context, index) {
                                     final entry = filtered[index];
-                                    return Card(
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(12),
-                                        onTap: entry.recordId.isEmpty
-                                            ? null
-                                            : () => showOriginalRecordDialog(
-                                                  context,
-                                                  apiService: widget.apiService,
-                                                  recordId: entry.recordId,
+                                    final color = _typeColor(entry.type);
+                                    final bg = _typeBgColor(entry.type);
+                                    return IntrinsicHeight(
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          SizedBox(
+                                            width: 24,
+                                            child: Column(
+                                              children: [
+                                                Container(
+                                                  width: 12,
+                                                  height: 12,
+                                                  margin: const EdgeInsets.only(
+                                                      top: 18),
+                                                  decoration: BoxDecoration(
+                                                    color: color,
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(
+                                                        color: Colors.white,
+                                                        width: 2),
+                                                  ),
                                                 ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(16),
-                                          child: Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Container(
-                                                width: 10,
-                                                height: 10,
-                                                margin: const EdgeInsets.only(
-                                                    top: 6),
-                                                decoration: BoxDecoration(
-                                                  color: _typeColor(entry.type),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 14),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Wrap(
-                                                      spacing: 8,
-                                                      runSpacing: 4,
+                                                if (index < filtered.length - 1)
+                                                  Expanded(
+                                                    child: Container(
+                                                      width: 2,
+                                                      color: AppColors.border,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Container(
+                                              decoration:
+                                                  AppDecorations.elevatedCard(
+                                                      radius: 14),
+                                              child: Material(
+                                                color: Colors.transparent,
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(14),
+                                                  onTap: entry.recordId.isEmpty
+                                                      ? null
+                                                      : () =>
+                                                          showOriginalRecordDialog(
+                                                            context,
+                                                            apiService: widget
+                                                                .apiService,
+                                                            recordId:
+                                                                entry.recordId,
+                                                          ),
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.all(
+                                                            16),
+                                                    child: Column(
                                                       crossAxisAlignment:
-                                                          WrapCrossAlignment
-                                                              .center,
+                                                          CrossAxisAlignment
+                                                              .start,
                                                       children: [
-                                                        Container(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .symmetric(
-                                                                  horizontal: 8,
-                                                                  vertical: 2),
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: AppColors
-                                                                .paleBlue,
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        6),
-                                                          ),
-                                                          child: Text(
-                                                            entry.type
-                                                                .toUpperCase(),
-                                                            style:
-                                                                const TextStyle(
-                                                              fontSize: 11,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                              color: AppColors
-                                                                  .primaryBlue,
+                                                        Wrap(
+                                                          spacing: 8,
+                                                          runSpacing: 4,
+                                                          crossAxisAlignment:
+                                                              WrapCrossAlignment
+                                                                  .center,
+                                                          children: [
+                                                            Container(
+                                                              padding:
+                                                                  const EdgeInsets
+                                                                      .symmetric(
+                                                                      horizontal:
+                                                                          8,
+                                                                      vertical:
+                                                                          3),
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                color: bg,
+                                                                borderRadius:
+                                                                    BorderRadius
+                                                                        .circular(
+                                                                            6),
+                                                              ),
+                                                              child: Text(
+                                                                entry.type
+                                                                    .toUpperCase(),
+                                                                style:
+                                                                    TextStyle(
+                                                                  fontSize: 11,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                  color: color,
+                                                                ),
+                                                              ),
                                                             ),
-                                                          ),
+                                                            Text(
+                                                              entry.date,
+                                                              style: Theme.of(
+                                                                      context)
+                                                                  .textTheme
+                                                                  .bodySmall,
+                                                            ),
+                                                            if (entry.project !=
+                                                                null)
+                                                              Text(
+                                                                '• ${entry.project}',
+                                                                style: Theme.of(
+                                                                        context)
+                                                                    .textTheme
+                                                                    .bodySmall,
+                                                              ),
+                                                          ],
                                                         ),
+                                                        const SizedBox(
+                                                            height: 8),
                                                         Text(
-                                                          entry.date,
-                                                          style: Theme.of(
-                                                                  context)
-                                                              .textTheme
-                                                              .bodySmall,
+                                                          entry.title,
+                                                          style:
+                                                              Theme.of(context)
+                                                                  .textTheme
+                                                                  .titleMedium,
                                                         ),
-                                                        if (entry.project !=
-                                                            null)
+                                                        if (entry.content !=
+                                                                null &&
+                                                            entry.content!
+                                                                .isNotEmpty) ...[
+                                                          const SizedBox(
+                                                              height: 5),
                                                           Text(
-                                                            '• ${entry.project}',
+                                                            entry.content!,
+                                                            maxLines: 3,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
                                                             style: Theme.of(
                                                                     context)
                                                                 .textTheme
-                                                                .bodySmall,
+                                                                .bodySmall
+                                                                ?.copyWith(
+                                                                    fontSize:
+                                                                        13,
+                                                                    height:
+                                                                        1.45),
                                                           ),
+                                                        ],
                                                       ],
                                                     ),
-                                                    const SizedBox(height: 6),
-                                                    Text(
-                                                      entry.title,
-                                                      style: Theme.of(context)
-                                                          .textTheme
-                                                          .titleMedium,
-                                                    ),
-                                                    if (entry.content != null &&
-                                                        entry.content!
-                                                            .isNotEmpty) ...[
-                                                      const SizedBox(height: 4),
-                                                      Text(
-                                                        entry.content!,
-                                                        maxLines: 3,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .bodySmall
-                                                            ?.copyWith(
-                                                                fontSize: 13),
-                                                      ),
-                                                    ],
-                                                  ],
+                                                  ),
                                                 ),
                                               ),
-                                              const Icon(Icons.chevron_right,
-                                                  color:
-                                                      AppColors.secondaryText),
-                                            ],
+                                            ),
                                           ),
-                                        ),
+                                        ],
                                       ),
                                     );
                                   },
@@ -506,6 +554,17 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
         return AppColors.successGreen;
       default:
         return AppColors.warningAmber;
+    }
+  }
+
+  Color _typeBgColor(String type) {
+    switch (type.toLowerCase()) {
+      case 'decision':
+        return AppColors.paleBlue;
+      case 'meeting':
+        return AppColors.successBg;
+      default:
+        return AppColors.warningBg;
     }
   }
 }

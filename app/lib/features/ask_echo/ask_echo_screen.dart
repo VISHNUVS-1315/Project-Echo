@@ -74,9 +74,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
           _selectedProject = 'All Projects';
         }
       });
-    } catch (_) {
-      // Keep default 'All Projects' if project fetch fails
-    }
+    } catch (_) {}
   }
 
   Future<void> _askQuestion([String? preset]) async {
@@ -142,10 +140,10 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppColors.errorBg,
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: const Color(0xFFFECACA)),
                   ),
                   child: Row(
@@ -186,7 +184,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
             Text('Ask Recall', style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 4),
             Text(
-              'Ask natural-language questions and follow-ups grounded in your records.',
+              'Natural-language Q&A and follow-ups grounded in your records.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -202,7 +200,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceWhite,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.border),
                 ),
                 child: DropdownButton<String>(
@@ -212,10 +210,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                   items: _projects
                       .map((p) => DropdownMenuItem(
                             value: p,
-                            child: Text(
-                              p,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            child: Text(p, overflow: TextOverflow.ellipsis),
                           ))
                       .toList(),
                   onChanged: (value) {
@@ -247,44 +242,45 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
       ];
       return Center(
         child: SingleChildScrollView(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: const BoxDecoration(
-                      color: AppColors.paleBlue,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.psychology_outlined,
-                        size: 32, color: AppColors.primaryBlue),
+          child: Container(
+            decoration: AppDecorations.elevatedCard(),
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: const BoxDecoration(
+                    color: AppColors.paleBlue,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(height: 12),
-                  Text('Ask anything about your projects',
-                      style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Answers include clickable references to the original preserved records.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: starters
-                        .map((q) => ActionChip(
-                              label: Text(q),
-                              onPressed: () => _askQuestion(q),
-                            ))
-                        .toList(),
-                  ),
-                ],
-              ),
+                  child: const Icon(Icons.auto_awesome,
+                      size: 32, color: AppColors.primaryBlue),
+                ),
+                const SizedBox(height: 14),
+                Text('Ask anything about your projects',
+                    style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 6),
+                Text(
+                  'Answers include clickable references to the original preserved records.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: starters
+                      .map((q) => ActionChip(
+                            avatar: const Icon(Icons.bolt,
+                                size: 16, color: AppColors.primaryBlue),
+                            label: Text(q),
+                            onPressed: () => _askQuestion(q),
+                          ))
+                      .toList(),
+                ),
+              ],
             ),
           ),
         ),
@@ -294,7 +290,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
     return ListView.separated(
       controller: _scrollController,
       itemCount: _turns.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 14),
+      separatorBuilder: (context, index) => const SizedBox(height: 16),
       itemBuilder: (context, index) {
         final turn = _turns[index];
         return Column(
@@ -305,113 +301,143 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 640),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                 decoration: BoxDecoration(
                   color: AppColors.primaryBlue,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(14),
+                    topRight: Radius.circular(14),
+                    bottomLeft: Radius.circular(14),
+                    bottomRight: Radius.circular(4),
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1A3156B8),
+                      blurRadius: 8,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
                 ),
                 child: Text(
                   turn.question,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 14, height: 1.4),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: turn.response.searchOnly
-                                ? const Color(0xFFFEF3C7)
-                                : AppColors.paleBlue,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            turn.response.searchOnly
-                                ? 'Search-only fallback'
-                                : 'Live AI (${turn.response.provider})',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+            const SizedBox(height: 10),
+            Container(
+              decoration: AppDecorations.elevatedCard(radius: 14),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: turn.response.searchOnly
+                              ? AppColors.warningBg
+                              : AppColors.paleBlue,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              turn.response.searchOnly
+                                  ? Icons.search
+                                  : Icons.auto_awesome,
+                              size: 13,
                               color: turn.response.searchOnly
                                   ? AppColors.warningAmber
                                   : AppColors.primaryBlue,
                             ),
-                          ),
-                        ),
-                        if (turn.response.insufficientEvidence)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFEDD5),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Text(
-                              'Insufficient Evidence',
-                              style: TextStyle(
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                turn.response.searchOnly
+                                    ? 'Search-only fallback'
+                                    : 'Live AI (${turn.response.provider})',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.warningAmber,
+                                fontWeight: FontWeight.w700,
+                                  color: turn.response.searchOnly
+                                      ? AppColors.warningAmber
+                                      : AppColors.primaryBlue,
+                                ),
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+                      if (turn.response.insufficientEvidence)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.warningBg,
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    SelectableText(
-                      turn.response.answer,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.55,
-                        color: AppColors.mainText,
-                      ),
-                    ),
-                    if (turn.response.references.isNotEmpty) ...[
-                      const Divider(height: 20, color: AppColors.border),
-                      Text(
-                        'Sources (tap to inspect original):',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: turn.response.references.map((ref) {
-                          final title =
-                              (ref['title'] as String?) ?? 'Source Record';
-                          final recId = (ref['record_id'] as String?) ?? '';
-                          return ActionChip(
-                            avatar: const Icon(Icons.article_outlined,
-                                size: 16, color: AppColors.primaryBlue),
-                            label: Text(title),
-                            onPressed: recId.isEmpty
-                                ? null
-                                : () => showOriginalRecordDialog(
-                                      context,
-                                      apiService: widget.apiService,
-                                      recordId: recId,
-                                    ),
-                          );
-                        }).toList(),
-                      ),
+                          child: const Text(
+                            'Insufficient Evidence',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.warningAmber,
+                            ),
+                          ),
+                        ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    turn.response.answer,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.6,
+                      color: AppColors.mainText,
+                    ),
+                  ),
+                  if (turn.response.references.isNotEmpty) ...[
+                    const Divider(height: 22, color: AppColors.border),
+                    Text(
+                      'Sources (tap to inspect original):',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: turn.response.references.map((ref) {
+                        final title =
+                            (ref['title'] as String?) ?? 'Source Record';
+                        final recId = (ref['record_id'] as String?) ?? '';
+                        return ActionChip(
+                          avatar: const Icon(Icons.article_outlined,
+                              size: 16, color: AppColors.primaryBlue),
+                          label: Text(title),
+                          onPressed: recId.isEmpty
+                              ? null
+                              : () => showOriginalRecordDialog(
+                                    context,
+                                    apiService: widget.apiService,
+                                    recordId: recId,
+                                  ),
+                        );
+                      }).toList(),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ],
@@ -421,44 +447,43 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
   }
 
   Widget _buildComposer(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _questionController,
-                minLines: 1,
-                maxLines: 3,
-                textInputAction: TextInputAction.send,
-                decoration: const InputDecoration(
-                  hintText:
-                      'Ask a question or follow-up (e.g. "What happened after that?")',
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                ),
-                onSubmitted: (_) => _askQuestion(),
+    return Container(
+      decoration: AppDecorations.elevatedCard(radius: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _questionController,
+              minLines: 1,
+              maxLines: 3,
+              textInputAction: TextInputAction.send,
+              decoration: const InputDecoration(
+                hintText:
+                    'Ask a question or follow-up (e.g. "What happened after that?")',
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
               ),
+              onSubmitted: (_) => _askQuestion(),
             ),
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: _isLoading ? null : () => _askQuestion(),
-              icon: _isLoading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.send, size: 16),
-              label: const Text('Ask'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton.icon(
+            onPressed: _isLoading ? null : () => _askQuestion(),
+            icon: _isLoading
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.send, size: 16),
+            label: const Text('Ask'),
+          ),
+        ],
       ),
     );
   }

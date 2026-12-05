@@ -110,31 +110,37 @@ class _OverviewScreenState extends State<OverviewScreen> {
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.cloud_off_outlined,
-                        size: 48, color: AppColors.errorRed),
-                    const SizedBox(height: 12),
-                    Text('Backend Unavailable',
-                        style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 8),
-                    Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
+            child: Container(
+              decoration: AppDecorations.elevatedCard(),
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: const BoxDecoration(
+                      color: AppColors.errorBg,
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: _loadOverview,
-                      icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('Retry Connection'),
-                    ),
-                  ],
-                ),
+                    child: const Icon(Icons.cloud_off_outlined,
+                        size: 36, color: AppColors.errorRed),
+                  ),
+                  const SizedBox(height: 14),
+                  Text('Backend Unavailable',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 18),
+                  ElevatedButton.icon(
+                    onPressed: _loadOverview,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Retry Connection'),
+                  ),
+                ],
               ),
             ),
           ),
@@ -153,8 +159,8 @@ class _OverviewScreenState extends State<OverviewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeaderBanner(context),
-                  const SizedBox(height: 20),
+                  _buildHeroBanner(context),
+                  const SizedBox(height: 18),
                   _buildSearchBar(context),
                   const SizedBox(height: 24),
                   if (_records.isEmpty)
@@ -173,52 +179,86 @@ class _OverviewScreenState extends State<OverviewScreen> {
     );
   }
 
-  Widget _buildHeaderBanner(BuildContext context) {
+  Widget _buildHeroBanner(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.paleBlue,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
+      padding: const EdgeInsets.all(22),
+      decoration: AppDecorations.heroGradient(),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 520;
+          final isNarrow = constraints.maxWidth < 540;
           final textBlock = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Organizational Memory Workspace',
-                style: Theme.of(context).textTheme.headlineSmall,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _health.aiConfigured
+                              ? Icons.auto_awesome
+                              : Icons.search,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            _health.aiConfigured
+                                ? 'AI Active (${_health.aiProvider})'
+                                : 'Search-only fallback',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Organizational Memory',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
-                'Preserve project decisions, search across documents, and ask Recall with source citations.',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: AppColors.secondaryText),
+                'Capture project decisions, search across documents, and ask Recall with source citations.',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.88),
+                  fontSize: 14,
+                  height: 1.45,
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
-                runSpacing: 6,
+                runSpacing: 8,
                 children: [
-                  _StatusChip(
+                  _HeroStatPill(
                     icon: Icons.description_outlined,
                     label: '${_records.length} Records',
                   ),
-                  _StatusChip(
+                  _HeroStatPill(
                     icon: Icons.folder_outlined,
                     label: '${_projects.length} Collections',
-                  ),
-                  _StatusChip(
-                    icon: _health.aiConfigured
-                        ? Icons.auto_awesome
-                        : Icons.search,
-                    label: _health.aiConfigured
-                        ? 'AI: ${_health.aiProvider}'
-                        : 'Search-only fallback',
                   ),
                 ],
               ),
@@ -227,15 +267,24 @@ class _OverviewScreenState extends State<OverviewScreen> {
 
           final actions = Wrap(
             spacing: 10,
-            runSpacing: 8,
+            runSpacing: 10,
             children: [
               ElevatedButton.icon(
                 onPressed: widget.onOpenAddKnowledge,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.primaryBlue,
+                ),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Add Knowledge'),
               ),
               OutlinedButton.icon(
                 onPressed: () => widget.onOpenAskRecall(null),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+                ),
                 icon: const Icon(Icons.chat_bubble_outline, size: 18),
                 label: const Text('Ask Recall'),
               ),
@@ -247,7 +296,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 textBlock,
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 actions,
               ],
             );
@@ -256,7 +305,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(child: textBlock),
-              const SizedBox(width: 16),
+              const SizedBox(width: 20),
               actions,
             ],
           );
@@ -266,126 +315,130 @@ class _OverviewScreenState extends State<OverviewScreen> {
   }
 
   Widget _buildSearchBar(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow = constraints.maxWidth < 520;
-            final field = TextField(
-              controller: _searchController,
-              decoration: const InputDecoration(
-                hintText:
-                    'Search records or ask a question (e.g. "Why was ETL chosen?")',
-                prefixIcon: Icon(Icons.search, color: AppColors.secondaryText),
+    return Container(
+      decoration: AppDecorations.elevatedCard(),
+      padding: const EdgeInsets.all(12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 520;
+          final field = TextField(
+            controller: _searchController,
+            decoration: const InputDecoration(
+              hintText:
+                  'Search records or ask a question (e.g. "Why was ETL chosen?")',
+              prefixIcon: Icon(Icons.search, color: AppColors.primaryBlue),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+            ),
+            onSubmitted: (value) {
+              final q = value.trim();
+              if (q.isNotEmpty) {
+                widget.onOpenDocuments(q);
+              }
+            },
+          );
+
+          final buttons = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: () =>
+                    widget.onOpenDocuments(_searchController.text.trim()),
+                child: const Text('Search Docs'),
               ),
-              onSubmitted: (value) {
-                final q = value.trim();
-                if (q.isNotEmpty) {
-                  widget.onOpenDocuments(q);
-                }
-              },
-            );
+              ElevatedButton(
+                onPressed: () =>
+                    widget.onOpenAskRecall(_searchController.text.trim()),
+                child: const Text('Ask Recall'),
+              ),
+            ],
+          );
 
-            final buttons = Wrap(
-              spacing: 8,
-              runSpacing: 8,
+          if (isNarrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                OutlinedButton(
-                  onPressed: () =>
-                      widget.onOpenDocuments(_searchController.text.trim()),
-                  child: const Text('Search Docs'),
-                ),
-                ElevatedButton(
-                  onPressed: () =>
-                      widget.onOpenAskRecall(_searchController.text.trim()),
-                  child: const Text('Ask Recall'),
-                ),
-              ],
-            );
-
-            if (isNarrow) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  field,
-                  const SizedBox(height: 10),
-                  buttons,
-                ],
-              );
-            }
-            return Row(
-              children: [
-                Expanded(child: field),
-                const SizedBox(width: 10),
+                field,
+                const Divider(height: 12, color: AppColors.border),
                 buttons,
               ],
             );
-          },
-        ),
+          }
+          return Row(
+            children: [
+              Expanded(child: field),
+              const SizedBox(width: 10),
+              buttons,
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _buildEmptyWorkspace(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: const BoxDecoration(
-                color: AppColors.paleBlue,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.library_books_outlined,
-                size: 36,
-                color: AppColors.primaryBlue,
-              ),
+    return Container(
+      decoration: AppDecorations.elevatedCard(),
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              color: AppColors.paleBlue,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 14),
-            Text(
-              'Your workspace is empty',
-              style: Theme.of(context).textTheme.titleLarge,
+            child: const Icon(
+              Icons.auto_stories_outlined,
+              size: 38,
+              color: AppColors.primaryBlue,
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Add project notes or upload TXT/PDF documents to start building organizational memory, or import the sample dataset for a quick demo.',
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Your workspace is empty',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Text(
+              'Add project notes or upload TXT/PDF documents to start building organizational memory, or import the sample dataset for an instant walkthrough.',
               textAlign: TextAlign.center,
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
-                  ?.copyWith(color: AppColors.secondaryText),
+                  ?.copyWith(color: AppColors.secondaryText, height: 1.5),
             ),
-            const SizedBox(height: 18),
-            Wrap(
-              spacing: 12,
-              runSpacing: 10,
-              alignment: WrapAlignment.center,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: widget.onOpenAddKnowledge,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add First Record'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _importingDemo ? null : _importDemoData,
-                  icon: _importingDemo
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.download_outlined, size: 18),
-                  label: const Text('Import Sample Dataset'),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 20),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: [
+              ElevatedButton.icon(
+                onPressed: widget.onOpenAddKnowledge,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add First Record'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _importingDemo ? null : _importDemoData,
+                icon: _importingDemo
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download_outlined, size: 18),
+                label: const Text('Import Sample Dataset'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -395,52 +448,59 @@ class _OverviewScreenState extends State<OverviewScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Collections', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 12,
           runSpacing: 12,
           children: _projects.map((proj) {
             return SizedBox(
-              width: 220,
-              child: Card(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => widget.onOpenDocuments('', project: proj.name),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.paleBlue,
-                            borderRadius: BorderRadius.circular(8),
+              width: 230,
+              child: Container(
+                decoration: AppDecorations.elevatedCard(radius: 14),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => widget.onOpenDocuments('', project: proj.name),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppColors.paleBlue,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.folder_outlined,
+                              color: AppColors.primaryBlue,
+                              size: 20,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.folder_outlined,
-                            color: AppColors.primaryBlue,
-                            size: 20,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  proj.name,
+                                  style: Theme.of(context).textTheme.titleMedium,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${proj.recordCount} record${proj.recordCount == 1 ? '' : 's'}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                proj.name,
-                                style: Theme.of(context).textTheme.titleMedium,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                '${proj.recordCount} record${proj.recordCount == 1 ? '' : 's'}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                          const Icon(Icons.chevron_right,
+                              size: 18, color: AppColors.secondaryText),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -464,73 +524,80 @@ class _OverviewScreenState extends State<OverviewScreen> {
               child: Text('Recent Records',
                   style: Theme.of(context).textTheme.titleLarge),
             ),
-            TextButton(
+            TextButton.icon(
               onPressed: () => widget.onOpenDocuments(''),
-              child: const Text('View all'),
+              icon: const Icon(Icons.arrow_forward, size: 16),
+              label: const Text('View all'),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         ...recent.map((record) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => showOriginalRecordDialog(
-                  context,
-                  apiService: widget.apiService,
-                  initialRecord: record,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.paleBlue,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              record.sourceType.toUpperCase(),
-                              style: const TextStyle(
-                                color: AppColors.primaryBlue,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+            child: Container(
+              decoration: AppDecorations.elevatedCard(radius: 14),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => showOriginalRecordDialog(
+                    context,
+                    apiService: widget.apiService,
+                    initialRecord: record,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: sourceTypeBgColor(record.sourceType),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                record.sourceType.toUpperCase(),
+                                style: TextStyle(
+                                  color: sourceTypeColor(record.sourceType),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              record.title,
-                              style: Theme.of(context).textTheme.titleMedium,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                record.title,
+                                style: Theme.of(context).textTheme.titleMedium,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                          Text(
-                            record.dateRecorded ?? record.dateAdded.split(' ').first,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        record.content,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(fontSize: 13),
-                      ),
-                    ],
+                            const SizedBox(width: 8),
+                            Text(
+                              record.dateRecorded ??
+                                  record.dateAdded.split(' ').first,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          record.content,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(fontSize: 13, height: 1.45),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -542,32 +609,31 @@ class _OverviewScreenState extends State<OverviewScreen> {
   }
 }
 
-class _StatusChip extends StatelessWidget {
+class _HeroStatPill extends StatelessWidget {
   final IconData icon;
   final String label;
 
-  const _StatusChip({required this.icon, required this.label});
+  const _HeroStatPill({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.surfaceWhite,
+        color: Colors.white.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppColors.primaryBlue),
+          Icon(icon, size: 14, color: Colors.white),
           const SizedBox(width: 6),
           Text(
             label,
             style: const TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: AppColors.mainText,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
             ),
           ),
         ],

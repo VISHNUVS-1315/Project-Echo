@@ -60,8 +60,8 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
         _selectedFilename = file.name;
         _selectedFileBytes = file.bytes;
         if (_titleController.text.trim().isEmpty) {
-          _titleController.text =
-              file.name.replaceAll(RegExp(r'\.(txt|pdf)$', caseSensitive: false), '');
+          _titleController.text = file.name
+              .replaceAll(RegExp(r'\.(txt|pdf)$', caseSensitive: false), '');
         }
       });
     } catch (e) {
@@ -80,7 +80,8 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
       setState(() => _error = 'Please enter note content.');
       return;
     }
-    if (_isUploadMode && (_selectedFileBytes == null || _selectedFilename == null)) {
+    if (_isUploadMode &&
+        (_selectedFileBytes == null || _selectedFilename == null)) {
       setState(() => _error = 'Please select a .txt or .pdf file.');
       return;
     }
@@ -145,7 +146,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+            constraints: const BoxConstraints(maxWidth: 740),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -157,173 +158,182 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 8,
-                          children: [
-                            ChoiceChip(
-                              label: const Text('Write Note'),
-                              selected: !_isUploadMode,
-                              onSelected: (_) =>
-                                  setState(() => _isUploadMode = false),
-                            ),
-                            ChoiceChip(
-                              label: const Text('Upload TXT / PDF'),
-                              selected: _isUploadMode,
-                              onSelected: (_) =>
-                                  setState(() => _isUploadMode = true),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        TextField(
-                          controller: _titleController,
-                          decoration: const InputDecoration(
-                            labelText: 'Title',
-                            hintText:
-                                'e.g. Meeting Decision - Q1 Architecture',
+                Container(
+                  decoration: AppDecorations.elevatedCard(),
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            avatar: const Icon(Icons.edit_note, size: 18),
+                            label: const Text('Write Note'),
+                            selected: !_isUploadMode,
+                            onSelected: (_) =>
+                                setState(() => _isUploadMode = false),
                           ),
+                          ChoiceChip(
+                            avatar: const Icon(Icons.upload_file, size: 18),
+                            label: const Text('Upload TXT / PDF'),
+                            selected: _isUploadMode,
+                            onSelected: (_) =>
+                                setState(() => _isUploadMode = true),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      TextField(
+                        controller: _titleController,
+                        decoration: const InputDecoration(
+                          labelText: 'Title',
+                          hintText: 'e.g. Meeting Decision - Q1 Architecture',
                         ),
-                        const SizedBox(height: 12),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final narrow = constraints.maxWidth < 500;
-                            final projectField = TextField(
-                              controller: _projectController,
-                              decoration: const InputDecoration(
-                                labelText: 'Project (optional)',
-                                hintText: 'e.g. Project Mercury',
-                              ),
-                            );
-                            final typeField = DropdownButtonFormField<String>(
-                              initialValue: _entryType,
-                              decoration: const InputDecoration(
-                                  labelText: 'Memory Type'),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 'update', child: Text('Update')),
-                                DropdownMenuItem(
-                                    value: 'decision', child: Text('Decision')),
-                                DropdownMenuItem(
-                                    value: 'meeting', child: Text('Meeting')),
-                              ],
-                              onChanged: (v) {
-                                if (v != null) {
-                                  setState(() => _entryType = v);
-                                }
-                              },
-                            );
-                            if (narrow) {
-                              return Column(
-                                children: [
-                                  projectField,
-                                  const SizedBox(height: 12),
-                                  typeField,
-                                ],
-                              );
-                            }
-                            return Row(
-                              children: [
-                                Expanded(child: projectField),
-                                const SizedBox(width: 12),
-                                Expanded(child: typeField),
-                              ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              final picked = await showDatePicker(
-                                context: context,
-                                initialDate: DateTime.now(),
-                                firstDate: DateTime(2000),
-                                lastDate: DateTime(2100),
-                              );
-                              if (picked != null) {
-                                setState(() {
-                                  _dateRecorded =
-                                      '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-                                });
+                      ),
+                      const SizedBox(height: 14),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final narrow = constraints.maxWidth < 500;
+                          final projectField = TextField(
+                            controller: _projectController,
+                            decoration: const InputDecoration(
+                              labelText: 'Project (optional)',
+                              hintText: 'e.g. Project Mercury',
+                            ),
+                          );
+                          final typeField = DropdownButtonFormField<String>(
+                            initialValue: _entryType,
+                            decoration:
+                                const InputDecoration(labelText: 'Memory Type'),
+                            items: const [
+                              DropdownMenuItem(
+                                  value: 'update', child: Text('Update')),
+                              DropdownMenuItem(
+                                  value: 'decision', child: Text('Decision')),
+                              DropdownMenuItem(
+                                  value: 'meeting', child: Text('Meeting')),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) {
+                                setState(() => _entryType = v);
                               }
                             },
-                            icon: const Icon(Icons.calendar_today, size: 16),
-                            label: Text('Date Recorded: $_dateRecorded'),
+                          );
+                          if (narrow) {
+                            return Column(
+                              children: [
+                                projectField,
+                                const SizedBox(height: 14),
+                                typeField,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: projectField),
+                              const SizedBox(width: 12),
+                              Expanded(child: typeField),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: DateTime.now(),
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                            );
+                            if (picked != null) {
+                              setState(() {
+                                _dateRecorded =
+                                    '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.calendar_today, size: 16),
+                          label: Text('Date Recorded: $_dateRecorded'),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      if (!_isUploadMode)
+                        TextField(
+                          controller: _contentController,
+                          maxLines: 6,
+                          decoration: const InputDecoration(
+                            labelText: 'Content',
+                            hintText:
+                                'Paste meeting notes, technical decisions, or issue postmortem...',
+                            alignLabelWithHint: true,
+                          ),
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.all(22),
+                          decoration: BoxDecoration(
+                            color: AppColors.paleBlue.withValues(alpha: 0.4),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: AppColors.primaryBlue
+                                    .withValues(alpha: 0.3)),
+                          ),
+                          child: Column(
+                            children: [
+                              const Icon(Icons.cloud_upload_outlined,
+                                  size: 38, color: AppColors.primaryBlue),
+                              const SizedBox(height: 10),
+                              Text(
+                                _selectedFilename ??
+                                    'Choose a UTF-8 .txt or text-based .pdf file',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: _pickFile,
+                                icon: const Icon(Icons.attach_file, size: 18),
+                                label: const Text('Select File'),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        if (!_isUploadMode)
-                          TextField(
-                            controller: _contentController,
-                            maxLines: 6,
-                            decoration: const InputDecoration(
-                              labelText: 'Content',
-                              hintText:
-                                  'Paste meeting notes, technical decisions, or issue postmortem...',
-                              alignLabelWithHint: true,
-                            ),
-                          )
-                        else
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: AppColors.canvasBackground,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Column(
-                              children: [
-                                const Icon(Icons.upload_file_outlined,
-                                    size: 32, color: AppColors.primaryBlue),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _selectedFilename ??
-                                      'Choose a UTF-8 .txt or text-based .pdf file',
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: _pickFile,
-                                  icon: const Icon(Icons.attach_file, size: 18),
-                                  label: const Text('Select File'),
-                                ),
-                              ],
-                            ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.errorBg,
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                        if (_error != null) ...[
-                          const SizedBox(height: 12),
-                          Text(
+                          child: Text(
                             _error!,
                             style: const TextStyle(
                                 color: AppColors.errorRed, fontSize: 13),
                           ),
-                        ],
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: _submitting ? null : _submit,
-                          icon: _submitting
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white),
-                                )
-                              : const Icon(Icons.save_outlined, size: 18),
-                          label: Text(_isUploadMode
-                              ? 'Upload & Preserve'
-                              : 'Save Record'),
                         ),
                       ],
-                    ),
+                      const SizedBox(height: 18),
+                      ElevatedButton.icon(
+                        onPressed: _submitting ? null : _submit,
+                        icon: _submitting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.save_outlined, size: 18),
+                        label: Text(_isUploadMode
+                            ? 'Upload & Preserve'
+                            : 'Save Record'),
+                      ),
+                    ],
                   ),
                 ),
                 if (_lastSaved != null &&
@@ -342,10 +352,10 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
   Widget _buildForgottenKnowledgeCard(
       BuildContext context, KnowledgeRecord saved) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.paleBlue,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.35)),
       ),
       child: Column(
@@ -354,7 +364,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
           Row(
             children: [
               const Icon(Icons.lightbulb_outline,
-                  color: AppColors.primaryBlue, size: 20),
+                  color: AppColors.primaryBlue, size: 22),
               const SizedBox(width: 8),
               Text(
                 'Forgotten Knowledge Discovered',
@@ -370,43 +380,42 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
             'Relevant historical records found while preserving "${saved.title}":',
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           ...saved.forgottenKnowledge.map((item) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item.title,
-                            style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.relevanceReason,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: AppColors.primaryBlue),
+                child: Container(
+                  decoration: AppDecorations.elevatedCard(radius: 12),
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.title,
+                          style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.relevanceReason,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: AppColors.primaryBlue),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.snippet,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        onPressed: () => showOriginalRecordDialog(
+                          context,
+                          apiService: widget.apiService,
+                          recordId: item.recordId,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.snippet,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 6),
-                        TextButton(
-                          onPressed: () => showOriginalRecordDialog(
-                            context,
-                            apiService: widget.apiService,
-                            recordId: item.recordId,
-                          ),
-                          child: const Text('View Original Source'),
-                        ),
-                      ],
-                    ),
+                        child: const Text('View Original Source'),
+                      ),
+                    ],
                   ),
                 ),
               )),

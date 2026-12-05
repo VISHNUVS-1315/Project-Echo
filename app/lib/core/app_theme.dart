@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 class AppColors {
   static const Color primaryBlue = Color(0xFF3156B8);
+  static const Color primaryBlueDark = Color(0xFF1F3B8A);
   static const Color paleBlue = Color(0xFFEAF0FC);
   static const Color mainText = Color(0xFF192438);
   static const Color secondaryText = Color(0xFF64748B);
@@ -10,8 +11,46 @@ class AppColors {
   static const Color navBackground = Color(0xFFF8FAFC);
   static const Color canvasBackground = Color(0xFFF8FAFC);
   static const Color successGreen = Color(0xFF15803D);
+  static const Color successBg = Color(0xFFDCFCE7);
   static const Color warningAmber = Color(0xFFB45309);
+  static const Color warningBg = Color(0xFFFEF3C7);
   static const Color errorRed = Color(0xFFB91C1C);
+  static const Color errorBg = Color(0xFFFEE2E2);
+}
+
+class AppDecorations {
+  static BoxDecoration elevatedCard({Color? color, double radius = 16}) {
+    return BoxDecoration(
+      color: color ?? AppColors.surfaceWhite,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: AppColors.border),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0A192438),
+          blurRadius: 14,
+          offset: Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
+  static BoxDecoration heroGradient({double radius = 18}) {
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.primaryBlue, AppColors.primaryBlueDark],
+      ),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x263156B8),
+          blurRadius: 20,
+          offset: Offset(0, 8),
+        ),
+      ],
+    );
+  }
 }
 
 class AppTheme {
@@ -40,7 +79,8 @@ class AppTheme {
         titleTextStyle: TextStyle(
           color: AppColors.mainText,
           fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
         ),
       ),
       cardTheme: CardThemeData(
@@ -48,7 +88,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: AppColors.border),
         ),
       ),
@@ -57,18 +97,18 @@ class AppTheme {
         fillColor: AppColors.surfaceWhite,
         hintStyle: const TextStyle(color: AppColors.secondaryText, fontSize: 14),
         labelStyle: const TextStyle(color: AppColors.secondaryText, fontSize: 14),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.6),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -76,20 +116,25 @@ class AppTheme {
           backgroundColor: AppColors.primaryBlue,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            letterSpacing: 0.1,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primaryBlue,
           side: const BorderSide(color: AppColors.border),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          backgroundColor: AppColors.surfaceWhite,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
@@ -99,17 +144,18 @@ class AppTheme {
         selectedColor: AppColors.paleBlue,
         labelStyle: const TextStyle(color: AppColors.mainText, fontSize: 13),
         side: const BorderSide(color: AppColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surfaceWhite,
         indicatorColor: AppColors.paleBlue,
         surfaceTintColor: Colors.transparent,
+        height: 68,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? AppColors.primaryBlue : AppColors.secondaryText,
           );
         }),
@@ -125,12 +171,14 @@ class AppTheme {
         headlineSmall: TextStyle(
           color: AppColors.mainText,
           fontSize: 22,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.3,
         ),
         titleLarge: TextStyle(
           color: AppColors.mainText,
           fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
         ),
         titleMedium: TextStyle(
           color: AppColors.mainText,
@@ -142,5 +190,27 @@ class AppTheme {
         bodySmall: TextStyle(color: AppColors.secondaryText, fontSize: 12),
       ),
     );
+  }
+}
+
+Color sourceTypeColor(String sourceType) {
+  switch (sourceType.toLowerCase()) {
+    case 'pdf':
+      return AppColors.errorRed;
+    case 'txt':
+      return AppColors.successGreen;
+    default:
+      return AppColors.primaryBlue;
+  }
+}
+
+Color sourceTypeBgColor(String sourceType) {
+  switch (sourceType.toLowerCase()) {
+    case 'pdf':
+      return AppColors.errorBg;
+    case 'txt':
+      return AppColors.successBg;
+    default:
+      return AppColors.paleBlue;
   }
 }
