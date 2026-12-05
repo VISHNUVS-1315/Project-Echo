@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
+import 'package:project_echo/core/file_formats.dart';
 import 'package:flutter/material.dart';
 import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
@@ -9,11 +10,13 @@ import 'package:project_echo/widgets/record_detail_dialog.dart';
 class AddKnowledgeScreen extends StatefulWidget {
   final ApiService apiService;
   final VoidCallback onRecordSaved;
+  final String? initialUploadExtension;
 
   const AddKnowledgeScreen({
     super.key,
     required this.apiService,
     required this.onRecordSaved,
+    this.initialUploadExtension,
   });
 
   @override
@@ -35,6 +38,17 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
   KnowledgeRecord? _lastSaved;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialUploadExtension != null) {
+      _isUploadMode = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickFile();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _titleController.dispose();
     _projectController.dispose();
@@ -45,12 +59,18 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
   Future<void> _pickFile() async {
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['txt', 'pdf'],
+        type: widget.initialUploadExtension == null || widget.initialUploadExtension == 'all'
+            ? FileType.any : FileType.custom,
+        allowedExtensions: widget.initialUploadExtension == null || widget.initialUploadExtension == 'all'
+            ? null : FileFormats.forGroup(widget.initialUploadExtension),
         withData: true,
       );
-      if (result == null || result.files.isEmpty) return;
+      if (!mounted || result == null || result.files.isEmpty) return;
       final file = result.files.first;
+      if (file.size > 50 * 1024 * 1024) {
+        setState(() => _error = 'Maximum file size is 50 MB.');
+        return;
+      }
       if (file.bytes == null) {
         setState(() => _error = 'Could not read selected file bytes.');
         return;
@@ -61,11 +81,11 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
         _selectedFileBytes = file.bytes;
         if (_titleController.text.trim().isEmpty) {
           _titleController.text = file.name
-              .replaceAll(RegExp(r'\.(txt|pdf)$', caseSensitive: false), '');
+              .replaceAll(RegExp(r'\.[^.]+$'), '');
         }
       });
     } catch (e) {
-      setState(() => _error = 'File picker error: $e');
+      if (mounted) setState(() => _error = 'File picker error: $e');
     }
   }
 
@@ -82,7 +102,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
     }
     if (_isUploadMode &&
         (_selectedFileBytes == null || _selectedFilename == null)) {
-      setState(() => _error = 'Please select a .txt or .pdf file.');
+      setState(() => _error = 'Please select a supported file.');
       return;
     }
 
@@ -154,7 +174,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
                     style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 4),
                 Text(
-                  'Preserve project notes, decisions, or upload TXT and text-based PDF files.',
+                  'Upload documents, spreadsheets, presentations, images, audio or video. Maximum 50 MB; recordings up to 10 minutes.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
@@ -177,7 +197,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
                           ),
                           ChoiceChip(
                             avatar: const Icon(Icons.upload_file, size: 18),
-                            label: const Text('Upload TXT / PDF'),
+                            label: const Text('Upload file'),
                             selected: _isUploadMode,
                             onSelected: (_) =>
                                 setState(() => _isUploadMode = true),
@@ -288,7 +308,7 @@ class _AddKnowledgeScreenState extends State<AddKnowledgeScreen> {
                               const SizedBox(height: 10),
                               Text(
                                 _selectedFilename ??
-                                    'Choose a UTF-8 .txt or text-based .pdf file',
+                                    'Choose a document, image, audio, video or text/code file',
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.bodyMedium,
                               ),

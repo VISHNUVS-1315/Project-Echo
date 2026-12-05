@@ -1,0 +1,21 @@
+name: Verify file ingestion
+on:
+  push:
+    paths: ['backend/**', 'recall-web/**', '.github/workflows/file-ingestion.yml']
+  pull_request:
+    paths: ['backend/**', 'recall-web/**', '.github/workflows/file-ingestion.yml']
+permissions:
+  contents: read
+jobs:
+  extraction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr ffmpeg fonts-dejavu-core
+      - run: pip install -r backend/requirements.txt
+      - run: python -m pytest backend/tests -q
+      - run: python -m compileall -q backend

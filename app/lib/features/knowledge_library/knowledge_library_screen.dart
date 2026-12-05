@@ -216,7 +216,7 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
                     ),
                   ),
                 ),
-              ...['All', 'Note', 'TXT', 'PDF'].map((type) {
+              ...['All', 'Note', 'TXT', 'PDF', 'Document', 'Spreadsheet', 'Presentation', 'Image', 'Audio', 'Video'].map((type) {
                 final selected = _selectedSourceType == type;
                 return ChoiceChip(
                   label: Text(type),

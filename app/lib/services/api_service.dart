@@ -233,8 +233,10 @@ class ApiService {
     );
 
     try {
-      final streamed = await _client.send(request).timeout(timeout);
-      final response = await http.Response.fromStream(streamed);
+      final response = await (() async {
+        final streamed = await _client.send(request);
+        return http.Response.fromStream(streamed);
+      })().timeout(const Duration(minutes: 6));
       if (response.statusCode == 200 || response.statusCode == 201) {
         return KnowledgeRecord.fromJson(
             jsonDecode(response.body) as Map<String, dynamic>);
