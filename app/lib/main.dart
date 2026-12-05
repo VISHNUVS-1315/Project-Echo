@@ -101,14 +101,16 @@ class _HomeScreenState extends State<HomeScreen> {
               for (var index = 0; index < labels.length; index++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 5),
-                  child: ListTile(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: ListTile(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     selected: selected == index,
                     selectedTileColor: const Color(0xFFEAF0FC),
                     leading: Icon(icons[index]),
                     title: Text(labels[index]),
                     onTap: () => setState(() => selected = index),
-                  ),
+                  )),
                 ),
               const Spacer(),
               const Divider(),
