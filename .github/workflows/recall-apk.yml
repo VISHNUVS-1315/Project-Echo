@@ -28,6 +28,7 @@ jobs:
           channel: stable
           flutter-version: '3.44.2'
       - run: flutter pub get
+      - run: flutter test test/recall_layout_test.dart
       - run: flutter build apk --debug --dart-define=BASE_URL=http://10.0.2.2:8000
       - uses: actions/upload-artifact@v4
         with:

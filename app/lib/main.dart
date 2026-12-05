@@ -83,7 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 850;
-      final content = IndexedStack(index: selected, children: pages);
+      final content = KeyedSubtree(key: ValueKey(selected), child: pages[selected]);
       return Scaffold(
         body: Row(children: [
           if (wide) Container(
@@ -205,8 +205,9 @@ class _RecallOverviewState extends State<RecallOverview> {
           ),
           const SizedBox(height: 18),
           heading('Collections', library),
-          LayoutBuilder(builder: (context, constraints) {
+          Builder(builder: (context) {
             final count = wide ? 4 : 2;
+            final availableWidth = MediaQuery.sizeOf(context).width - (wide ? 244 + 72 : 40);
             return Wrap(spacing: 12, runSpacing: 12, children: [
               for (final item in [
                 ('PF', 'Project files', const Color(0xFFEAF0FC), const Color(0xFF3156B8)),
@@ -214,7 +215,7 @@ class _RecallOverviewState extends State<RecallOverview> {
                 if (wide) ('DE', 'Decisions', const Color(0xFFFFF2DD), const Color(0xFF926415)),
                 if (wide) ('EN', 'Engineering', const Color(0xFFEEEAFB), const Color(0xFF6D4AB0)),
               ])
-                SizedBox(width: (constraints.maxWidth - 12 * (count - 1)) / count,
+                SizedBox(width: (availableWidth - 12 * (count - 1)) / count,
                   child: Card(margin: EdgeInsets.zero, child: InkWell(
                     onTap: library,
                     borderRadius: BorderRadius.circular(11),
