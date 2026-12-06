@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:project_echo/core/product_copy.dart';
-import 'package:project_echo/widgets/about_recall_dialog.dart';
 import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
 import 'package:project_echo/services/api_service.dart';
@@ -214,10 +213,6 @@ class _OverviewScreenState extends State<OverviewScreen> {
                 color: AppColors.secondaryText,
               ),
         ),
-        const SizedBox(height: 12),
-        TextButton(onPressed: () => showAboutRecallDialog(context,
-          onOpenLibrary: () => widget.onOpenDocuments('')),
-          child: const Text('What is Recall?')),
       ],
     );
   }
