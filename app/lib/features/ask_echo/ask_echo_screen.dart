@@ -194,76 +194,48 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
   }
 
   Widget _buildToolbar(BuildContext context) {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
+    return Row(
       children: [
-        const Text(
-          'Ask Recall',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: AppColors.mainText,
-            letterSpacing: -0.3,
+        const Expanded(
+          child: Text(
+            'Ask Recall',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: AppColors.mainText,
+              letterSpacing: -0.3,
+            ),
           ),
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _DropdownPill(
-              value: _selectedBrain,
-              maxWidth: 165,
-              items: const [
-                DropdownMenuItem(
-                  value: 'auto',
-                  child: Text('Auto (Both)', overflow: TextOverflow.ellipsis),
-                ),
-                DropdownMenuItem(
-                  value: 'adaption_labs',
-                  child: Text('Adaption Labs', overflow: TextOverflow.ellipsis),
-                ),
-                DropdownMenuItem(
-                  value: 'gemini',
-                  child: Text('Gemini', overflow: TextOverflow.ellipsis),
-                ),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => _selectedBrain = v);
-              },
-            ),
-            _DropdownPill(
-              value: _selectedProject,
-              maxWidth: 165,
-              items: _projects
-                  .map((p) => DropdownMenuItem(
-                        value: p,
-                        child: Text(p, overflow: TextOverflow.ellipsis),
-                      ))
-                  .toList(),
-              onChanged: (v) {
-                if (v != null) setState(() => _selectedProject = v);
-              },
-            ),
-            if (_turns.isNotEmpty)
-              IconButton(
-                tooltip: 'New chat',
-                onPressed: () => setState(() => _turns.clear()),
-                icon: const Icon(Icons.edit_square,
-                    size: 19, color: AppColors.mainText),
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.surfaceWhite,
-                  side: const BorderSide(color: AppColors.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-          ],
+        _DropdownPill(
+          value: _selectedProject,
+          maxWidth: 165,
+          items: _projects
+              .map((p) => DropdownMenuItem(
+                    value: p,
+                    child: Text(p, overflow: TextOverflow.ellipsis),
+                  ))
+              .toList(),
+          onChanged: (v) {
+            if (v != null) setState(() => _selectedProject = v);
+          },
         ),
+        if (_turns.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'New chat',
+            onPressed: () => setState(() => _turns.clear()),
+            icon: const Icon(Icons.edit_square,
+                size: 19, color: AppColors.mainText),
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.surfaceWhite,
+              side: const BorderSide(color: AppColors.border),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -514,56 +486,127 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
 
   Widget _buildChatComposer(BuildContext context) {
     return Container(
-      decoration: AppDecorations.elevatedCard(radius: 22),
-      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      decoration: AppDecorations.elevatedCard(radius: 20),
+      padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: TextField(
-              controller: _questionController,
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.send,
-              decoration: const InputDecoration(
-                hintText: 'Message Recall...',
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(vertical: 10),
-              ),
-              onSubmitted: (_) => _askQuestion(),
+          TextField(
+            controller: _questionController,
+            minLines: 1,
+            maxLines: 4,
+            textInputAction: TextInputAction.send,
+            decoration: const InputDecoration(
+              hintText: 'Ask anything about your records...',
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(vertical: 8),
             ),
+            onSubmitted: (_) => _askQuestion(),
           ),
-          const SizedBox(width: 8),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: Tooltip(
-              message: 'Send message',
-              child: SizedBox(
-                width: 38,
-                height: 38,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : () => _askQuestion(),
-                  style: ElevatedButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    backgroundColor: AppColors.primaryBlack,
-                    foregroundColor: Colors.white,
-                    shape: const CircleBorder(),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              PopupMenuButton<String>(
+                tooltip: 'Quick actions',
+                icon: const Icon(Icons.add,
+                    size: 20, color: AppColors.secondaryText),
+                onSelected: (value) {
+                  if (value == 'clear') {
+                    setState(() => _turns.clear());
+                  } else {
+                    _askQuestion(value);
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'Why was the streaming ETL pipeline adopted?',
+                    child: Text('Why was the ETL pipeline adopted?'),
                   ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.arrow_upward, size: 19),
+                  const PopupMenuItem(
+                    value: 'What is the system latency?',
+                    child: Text('What is the system latency?'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'What happened after that?',
+                    child: Text('What happened after that?'),
+                  ),
+                  if (_turns.isNotEmpty)
+                    const PopupMenuItem(
+                      value: 'clear',
+                      child: Text('New conversation'),
+                    ),
+                ],
+              ),
+              const SizedBox(width: 2),
+              const Icon(Icons.auto_awesome,
+                  size: 16, color: AppColors.primaryBlack),
+              const SizedBox(width: 6),
+              Expanded(
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _selectedBrain,
+                    isDense: true,
+                    isExpanded: true,
+                    icon: const Icon(Icons.keyboard_arrow_down,
+                        size: 18, color: AppColors.secondaryText),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.mainText,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'auto',
+                        child: Text('Auto (Both)',
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'adaption_labs',
+                        child: Text('Adaption Labs',
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                      DropdownMenuItem(
+                        value: 'gemini',
+                        child:
+                            Text('Gemini', overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _selectedBrain = v);
+                    },
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Send message',
+                child: SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : () => _askQuestion(),
+                    style: ElevatedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      backgroundColor: AppColors.primaryBlack,
+                      foregroundColor: Colors.white,
+                      shape: const CircleBorder(),
+                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.arrow_forward, size: 18),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
