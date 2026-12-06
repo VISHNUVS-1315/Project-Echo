@@ -7,6 +7,7 @@ import 'package:project_echo/services/api_service.dart';
 import 'package:project_echo/widgets/record_detail_dialog.dart';
 
 class OverviewScreen extends StatefulWidget {
+  final int refreshToken;
   final ApiService apiService;
   final void Function(String query, {String? project}) onOpenDocuments;
   final void Function(String? initialQuestion, {String? sourceType}) onOpenAskRecall;
@@ -15,6 +16,7 @@ class OverviewScreen extends StatefulWidget {
 
   const OverviewScreen({
     super.key,
+    this.refreshToken = 0,
     required this.apiService,
     required this.onOpenDocuments,
     required this.onOpenAskRecall,
@@ -38,6 +40,14 @@ class _OverviewScreenState extends State<OverviewScreen> {
   void initState() {
     super.initState();
     _loadOverview();
+  }
+
+  @override
+  void didUpdateWidget(covariant OverviewScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      _loadOverview();
+    }
   }
 
   @override

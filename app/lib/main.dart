@@ -127,45 +127,43 @@ class _RecallShellState extends State<RecallShell> {
   ];
 
   Widget _buildActiveScreen() {
-    switch (_selectedIndex) {
-      case 0:
-        return OverviewScreen(
-          key: ValueKey('overview-$_refreshToken'),
+    return IndexedStack(
+      index: _selectedIndex,
+      children: [
+        OverviewScreen(
+          refreshToken: _refreshToken,
           apiService: widget.apiService,
           onOpenDocuments: _openDocuments,
-          onOpenAskRecall: (q, {sourceType}) => _openAskRecall(q, sourceType: sourceType),
+          onOpenAskRecall: (q, {sourceType}) =>
+              _openAskRecall(q, sourceType: sourceType),
           onOpenAddKnowledge: _openAddKnowledge,
           onDataChanged: _triggerRefresh,
-        );
-      case 1:
-        return KnowledgeLibraryScreen(
-          key: ValueKey('docs-$_refreshToken'),
+        ),
+        KnowledgeLibraryScreen(
+          refreshToken: _refreshToken,
           apiService: widget.apiService,
           initialQuery: _docSearchQuery,
           initialProject: _docProjectFilter,
           onAddRecordTap: _openAddKnowledge,
-        );
-      case 2:
-        return AskEchoScreen(
-          key: ValueKey('ask-$_refreshToken-$_askSessionToken'),
+        ),
+        AskEchoScreen(
+          key: ValueKey('ask-$_askSessionToken'),
           apiService: widget.apiService,
           initialQuestion: _askInitialQuestion,
           sourceType: _askSourceType,
-        );
-      case 3:
-        return ProjectMemoryScreen(
-          key: ValueKey('memory-$_refreshToken'),
+        ),
+        ProjectMemoryScreen(
+          refreshToken: _refreshToken,
           apiService: widget.apiService,
-        );
-      case 4:
-      default:
-        return SettingsScreen(
+        ),
+        SettingsScreen(
           apiService: widget.apiService,
           onSettingsChanged: _triggerRefresh,
           onOpenLibrary: () => _openDocuments(''),
           onOpenAddKnowledge: _openAddKnowledge,
-        );
-    }
+        ),
+      ],
+    );
   }
 
   @override

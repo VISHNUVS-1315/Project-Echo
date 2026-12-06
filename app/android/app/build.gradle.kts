@@ -27,8 +27,8 @@ android {
         applicationId = "com.example.project_echo"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = 14
-        versionName = "1.13.0"
+        versionCode = 15
+        versionName = "1.14.0"
     }
 
     signingConfigs {

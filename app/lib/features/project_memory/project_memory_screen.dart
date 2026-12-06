@@ -6,9 +6,14 @@ import 'package:project_echo/services/api_service.dart';
 import 'package:project_echo/widgets/record_detail_dialog.dart';
 
 class ProjectMemoryScreen extends StatefulWidget {
+  final int refreshToken;
   final ApiService apiService;
 
-  const ProjectMemoryScreen({super.key, required this.apiService});
+  const ProjectMemoryScreen({
+    super.key,
+    this.refreshToken = 0,
+    required this.apiService,
+  });
 
   @override
   State<ProjectMemoryScreen> createState() => _ProjectMemoryScreenState();
@@ -27,6 +32,14 @@ class _ProjectMemoryScreenState extends State<ProjectMemoryScreen> {
   void initState() {
     super.initState();
     _loadTimeline();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProjectMemoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) {
+      _loadTimeline();
+    }
   }
 
   @override

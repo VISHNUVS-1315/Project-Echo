@@ -5,6 +5,7 @@ import 'package:project_echo/services/api_service.dart';
 import 'package:project_echo/widgets/record_detail_dialog.dart';
 
 class KnowledgeLibraryScreen extends StatefulWidget {
+  final int refreshToken;
   final ApiService apiService;
   final String? initialQuery;
   final String? initialProject;
@@ -12,6 +13,7 @@ class KnowledgeLibraryScreen extends StatefulWidget {
 
   const KnowledgeLibraryScreen({
     super.key,
+    this.refreshToken = 0,
     required this.apiService,
     this.initialQuery,
     this.initialProject,
@@ -47,7 +49,8 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
   @override
   void didUpdateWidget(covariant KnowledgeLibraryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialQuery != oldWidget.initialQuery ||
+    if (widget.refreshToken != oldWidget.refreshToken ||
+        widget.initialQuery != oldWidget.initialQuery ||
         widget.initialProject != oldWidget.initialProject) {
       if (widget.initialQuery != null) {
         _searchController.text = widget.initialQuery!;
