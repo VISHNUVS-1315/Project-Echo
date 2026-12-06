@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
 from ai_provider import generate_grounded_answer, get_ai_status
+from answer_context import prepare_evidence, extractive_report
 from retrieval import find_forgotten_knowledge, normalize_text, retrieve_passages
 
 BASE_DIR = Path(__file__).parent
@@ -155,6 +156,7 @@ class AnswerResponse(BaseModel):
     search_only: bool = False
     insufficient_evidence: bool = False
     provider: str = "search_only"
+    coverage: Dict[str, Any] = Field(default_factory=dict)
 
 
 class ProjectSummary(BaseModel):
@@ -503,7 +505,7 @@ async def ask_question(question_req: QuestionRequest):
     if question_req.source_type:
         records = [r for r in records if r["source_type"].lower() == question_req.source_type]
     history_dicts = [{"role": m.role, "content": m.content} for m in question_req.history]
-    passages = retrieve_passages(clean_q, records, history=history_dicts, top_k=5)
+    passages, coverage = prepare_evidence(clean_q, records, history_dicts, question_req.project)
 
     if not passages:
         ai = get_ai_status()
@@ -529,7 +531,7 @@ async def ask_question(question_req: QuestionRequest):
             "snippet": p["snippet"],
             "score": p["score"],
         }
-        for p in passages
+        for p in {p["record_id"]: p for p in passages}.values()
     ]
 
     ai_answer, provider_used = await generate_grounded_answer(
@@ -537,6 +539,7 @@ async def ask_question(question_req: QuestionRequest):
         passages,
         history=history_dicts,
         requested_provider=question_req.ai_provider,
+        coverage=coverage,
     )
     if ai_answer is not None:
         lowered = ai_answer.lower()
@@ -550,21 +553,20 @@ async def ask_question(question_req: QuestionRequest):
             )
         )
         return AnswerResponse(
-            answer=ai_answer,
+            answer=ai_answer + "\n\nCoverage: reviewed " + str(coverage["records_reviewed"]) +
+                   " of " + str(coverage["records_in_scope"]) + " records in scope." +
+                   (" Context limit reached; open sources for remaining details." if coverage["partial"] else ""),
+            coverage=coverage,
             references=references,
             search_only=False,
             insufficient_evidence=insufficient,
             provider=provider_used,
         )
 
-    # Search-only fallback (accurately labeled)
-    summary_parts = [f"• [{p['title']}] {p['snippet']}" for p in passages[:3]]
-    fallback_answer = (
-        "Search-only summary (live AI unavailable — showing top matching passages):\n\n"
-        + "\n\n".join(summary_parts)
-    )
+    fallback_answer = extractive_report(passages, coverage)
     return AnswerResponse(
         answer=fallback_answer,
+        coverage=coverage,
         references=references,
         search_only=True,
         insufficient_evidence=False,

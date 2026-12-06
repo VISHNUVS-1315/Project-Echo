@@ -257,3 +257,30 @@ def test_question_source_type_scope_and_validation(client):
     }).json()
     assert missing["insufficient_evidence"] is True
     assert missing["references"] == []
+
+
+def test_project_detail_report_and_owner_evidence(client):
+    tc, _ = client
+    tc.post('/records/', json={'title':'Frame review','content':'Weight issue is pending. Owner: Vishnu. Vishnu will update CAD by Friday.','source_type':'note','project':'Forge'})
+    tc.post('/records/', json={'title':'Private other project','content':'Unrelated information','source_type':'note','project':'Other'})
+    result = tc.post('/questions/', json={'question':'Give full details and summarize','project':'Forge'}).json()
+    assert result['search_only'] is True
+    assert result['coverage']['records_in_scope'] == 1
+    assert result['coverage']['records_reviewed'] == 1
+    assert 'Owner: Vishnu' in result['answer']
+    assert 'Recorded problems' in result['answer']
+    assert len(result['references']) == 1
+    assert result['references'][0]['project'] == 'Forge'
+
+
+def test_generated_detail_answer_keeps_coverage(client, monkeypatch):
+    tc, backend = client
+    tc.post('/records/', json={'title':'Frame','content':'Steel tubing selected.','source_type':'note','project':'Forge'})
+    async def generate(question, passages, **kwargs):
+        assert kwargs['coverage']['records_reviewed'] == 1
+        return 'Summary: steel tubing selected. [Frame]', 'adaption_labs:test-model'
+    monkeypatch.setattr(backend, 'generate_grounded_answer', generate)
+    result = tc.post('/questions/', json={'question':'Summarize','project':'Forge'}).json()
+    assert result['search_only'] is False
+    assert result['provider'] == 'adaption_labs:test-model'
+    assert 'Coverage: reviewed 1 of 1' in result['answer']
