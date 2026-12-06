@@ -31,6 +31,7 @@ def prepare_evidence(
     records: Sequence[Dict[str, Any]],
     history: Optional[Sequence[Dict[str, str]]] = None,
     project: Optional[str] = None,
+    scoped_to_records: bool = False,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Return bounded evidence plus explicit coverage; never broaden to another project."""
     detailed = bool(DETAIL.search(question))
@@ -41,14 +42,16 @@ def prepare_evidence(
         query = f"{prior} {question}"
 
     search_query = re.sub(
-        r"\b(give|please|tell|show|full|details|detailed|everything|complete|report|summary|summarize|summarise|overview|about|update|should|it)\b",
+        r"\b(give|please|tell|show|full|details|detailed|everything|complete|report|summary|summarize|summarise|overview|about|update|should|it|all|me|a|an|the|of|my|our)\b",
         " ",
         query,
         flags=re.I,
     )
     hits = retrieve_passages(search_query, records, history=history, top_k=12 if detailed else 8)
 
-    if detailed and selected:
+    if detailed and (selected or scoped_to_records or not search_query.strip()):
+        chosen = sorted(records, key=lambda r: str(r.get("date_recorded") or r.get("date_added") or ""), reverse=True)
+    elif scoped_to_records and not hits and records:
         chosen = sorted(records, key=lambda r: str(r.get("date_recorded") or r.get("date_added") or ""), reverse=True)
     else:
         ids = {h["record_id"] for h in hits}

@@ -16,6 +16,22 @@ STOPWORDS = {
     "you", "your",
 }
 
+QUERY_SYNONYMS: Dict[str, Tuple[str, ...]] = {
+    "choos": ("decision", "decis", "select", "selected", "selec", "adopt", "adopted", "chosen", "reason", "rational"),
+    "chosen": ("decision", "decis", "select", "selected", "selec", "adopt", "adopted", "choos", "reason"),
+    "select": ("decision", "decis", "chosen", "adopt", "adopted", "selection"),
+    "decis": ("decision", "select", "selected", "adopt", "adopted", "chosen", "reason"),
+    "design": ("design", "architectur", "architecture", "pipeline", "spec", "bracket", "frame", "layout", "system"),
+    "problem": ("problem", "issu", "issue", "risk", "blocker", "error", "fail", "postmortem", "timeout", "pend", "chaf", "bug"),
+    "issu": ("problem", "issue", "risk", "blocker", "error", "fail", "postmortem", "timeout", "pend"),
+    "chang": ("chang", "change", "updat", "update", "migrat", "switch", "rerout", "revis", "notice"),
+    "updat": ("updat", "update", "chang", "change", "migrat", "switch", "rerout", "revis", "notice"),
+    "pend": ("pend", "pending", "open", "wait", "await", "action", "deadlin", "due", "schedul"),
+    "review": ("review", "audit", "sync", "meeting", "check", "valid", "test"),
+}
+
+CONVERSATIONAL_QUERY_TERMS = {"last", "time", "record", "records", "recent", "tell", "give", "show", "about", "what", "summary"}
+
 
 def normalize_text(text: str) -> str:
     """Collapse whitespace and lowercase text."""
@@ -139,7 +155,23 @@ def retrieve_passages(
         for t in set(p["tokens"]):
             df[t] += 1
 
+    query_groups: List[Tuple[str, set]] = []
+    expanded_terms: List[str] = list(query_terms)
+    for tok in q_direct:
+        if tok in CONVERSATIONAL_QUERY_TERMS and len(q_direct) > 1:
+            continue
+        syns = {tok, stem_token(tok)}
+        for s in QUERY_SYNONYMS.get(tok, ()):
+            syns.add(s)
+            syns.add(stem_token(s))
+            expanded_terms.append(stem_token(s))
+        query_groups.append((tok, syns))
+
+    # Keep query_weights anchored on original terms + modest weight for synonyms
     query_weights = Counter(query_terms)
+    for syn_tok in expanded_terms:
+        if syn_tok not in query_weights:
+            query_weights[syn_tok] = 1
     k1 = 1.5
     b = 0.75
 
@@ -148,7 +180,6 @@ def retrieve_passages(
         tf = Counter(p["tokens"])
         doc_len = max(len(p["tokens"]), 1)
         score = 0.0
-        matched_direct = 0
         for term, q_wt in query_weights.items():
             if term not in tf:
                 continue
@@ -158,13 +189,12 @@ def retrieve_passages(
             if term in p["title_tokens"]:
                 bm25 *= 1.35
             if term in q_direct:
-                matched_direct += 1
                 bm25 *= 1.25
             score += bm25 * q_wt
 
-        # Require meaningful direct overlap so a single incidental year/word doesn't falsely match
-        min_required = 2 if len(q_direct) >= 3 else 1
-        if score > 0 and (matched_direct >= min_required or (not q_direct and len(query_terms) > 0)):
+        matched_groups = sum(1 for _, syns in query_groups if any(s in tf for s in syns))
+        min_required = 2 if len(query_groups) >= 3 else 1
+        if score > 0 and (matched_groups >= min_required or (not query_groups and len(query_terms) > 0)):
             scored.append((score, p))
 
     scored.sort(key=lambda item: item[0], reverse=True)

@@ -389,3 +389,19 @@ def test_conflicting_updates_and_followups(client):
     }).json()
     assert followup["insufficient_evidence"] is False
     assert "ClickHouse" in followup["answer"] or "PostgreSQL" in followup["answer"]
+
+
+def test_starter_questions_and_all_projects_summary_find_evidence(client):
+    tc, _ = client
+    tc.post("/demo/import")
+
+    for question in (
+        "Why did we choose this design?",
+        "What problems did we record last time?",
+        "What changed after the review?",
+        "Summarize",
+        "Give a summary of everything",
+    ):
+        res = tc.post("/questions/", json={"question": question}).json()
+        assert res["insufficient_evidence"] is False, f"Expected evidence for: {question}"
+        assert res["references"], f"Expected references for: {question}"

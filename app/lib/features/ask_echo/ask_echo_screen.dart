@@ -15,12 +15,16 @@ class _QaTurn {
 }
 
 class AskEchoScreen extends StatefulWidget {
+  final int refreshToken;
+  final bool isVisible;
   final ApiService apiService;
   final String? initialQuestion;
   final String? sourceType;
 
   const AskEchoScreen({
     super.key,
+    this.refreshToken = 0,
+    this.isVisible = false,
     required this.apiService,
     this.initialQuestion,
     this.sourceType,
@@ -58,6 +62,11 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
   @override
   void didUpdateWidget(covariant AskEchoScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken ||
+        (widget.isVisible && !oldWidget.isVisible)) {
+      _loadProjects();
+      _loadProjectRecords();
+    }
     if (widget.initialQuestion != oldWidget.initialQuestion &&
         widget.initialQuestion != null &&
         widget.initialQuestion!.isNotEmpty) {

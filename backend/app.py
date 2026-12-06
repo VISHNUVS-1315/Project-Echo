@@ -515,12 +515,20 @@ async def ask_question(question_req: QuestionRequest):
         records.append(d)
     if question_req.source_type:
         records = [r for r in records if r["source_type"].lower() == question_req.source_type]
+    scoped_to_records = False
     if question_req.record_ids:
         allowed_ids = {rid.strip() for rid in question_req.record_ids if rid and rid.strip()}
         if allowed_ids:
+            scoped_to_records = True
             records = [r for r in records if r["id"] in allowed_ids]
     history_dicts = [{"role": m.role, "content": m.content} for m in question_req.history]
-    passages, coverage = prepare_evidence(clean_q, records, history_dicts, question_req.project)
+    passages, coverage = prepare_evidence(
+        clean_q,
+        records,
+        history_dicts,
+        question_req.project,
+        scoped_to_records=scoped_to_records,
+    )
 
     if not passages:
         ai = get_ai_status()

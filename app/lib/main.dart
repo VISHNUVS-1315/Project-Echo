@@ -148,6 +148,8 @@ class _RecallShellState extends State<RecallShell> {
         ),
         AskEchoScreen(
           key: ValueKey('ask-$_askSessionToken'),
+          refreshToken: _refreshToken,
+          isVisible: _selectedIndex == 2,
           apiService: widget.apiService,
           initialQuestion: _askInitialQuestion,
           sourceType: _askSourceType,
