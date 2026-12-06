@@ -134,7 +134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _preference('Text size', 'Choose a comfortable reading size',
             ValueListenableBuilder<double>(valueListenable: UserPreferences.textScale,
               builder: (context, value, _) => DropdownButtonFormField<double>(
-                value: value, isExpanded: true,
+                initialValue: value, isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Text size'),
                 items: const [DropdownMenuItem(value: 0.9, child: Text('Small')),
                   DropdownMenuItem(value: 1.0, child: Text('Standard')),
@@ -143,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const ListTile(title: Text('Language'), trailing: Text('English')),
           const Divider(height: 1),
           _preference('Default AI', 'Used when you start a conversation', DropdownButtonFormField<String>(
-            value: _brain, isExpanded: true, decoration: const InputDecoration(labelText: 'Default AI'),
+            initialValue: _brain, isExpanded: true, decoration: const InputDecoration(labelText: 'Default AI'),
             items: const [DropdownMenuItem(value: 'auto', child: Text('Auto')),
               DropdownMenuItem(value: 'adaption_labs', child: Text('Adaption Labs')),
               DropdownMenuItem(value: 'gemini', child: Text('Gemini'))], onChanged: _saveBrain)),
