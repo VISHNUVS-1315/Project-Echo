@@ -3,7 +3,7 @@ import re
 from retrieval import chunk_text, retrieve_passages
 
 DETAIL = re.compile(r'\b(summary|summarize|summarise|overview|full details|everything|complete report|status report)\b|summar|full.?details|முழு|சுருக்க', re.I)
-FOLLOWUP = re.compile(r'^(and |also |then |what about |who |summari|full details|athu|atha|ithu|itha)', re.I)
+FOLLOWUP = re.compile(r'^(and |also |then |what about |what problems|what issues|pending updates|next actions|owners|who |summari|full details|athu|atha|ithu|itha)', re.I)
 MAX_PASSAGES = 24
 MAX_CONTEXT_CHARS = 24000
 
@@ -69,12 +69,15 @@ def extractive_report(passages, coverage):
         return '\n'.join(found[:8])
     summary = '\n'.join(f"- {p['passage'][:500]} [{p['title']}]" for p in passages[:4])
     problems = entries(r'\b(problem|issue|risk|blocked|blocker|fail\w*|concern|pending|delay\w*|unresolved)\b')
-    actions = entries(r'\b(owner|assigned|responsible|assignee)\b|\b(action|next step|must|needs? to|will update|to update|deadline|due)\b')
+    owners = entries(r'\b(owner|assigned|responsible|assignee)\b|\bwill update\b')
+    actions = entries(r'\b(action|next step|must|needs? to|will update|to update|deadline|due)\b')
     return ('Search-only evidence report — live AI is unavailable. These are record excerpts, not a generated analysis.\n\n'
             'Summary / details\n'+summary+'\n\nRecorded problems / risks\n'+
             (problems or 'No explicit problem statement identified in the retrieved excerpts; this does not confirm there are no problems.')+
-            '\n\nRecorded owners / updates / next actions\n'+
-            (actions or 'Owner not assigned in the retrieved evidence. Ask the project lead to record the responsible person, action and due date.')+
+            '\n\nRecorded owners\n'+
+            (owners or 'Owner not assigned in the retrieved evidence.')+
+            '\n\nRecorded updates / next actions\n'+
+            (actions or 'No explicit next action identified in the retrieved excerpts. Suggested follow-up: ask the project lead to record the responsible person, action and due date.')+
             '\n\nCoverage\n'+f"Reviewed {coverage['records_reviewed']} of {coverage['records_in_scope']} records in scope. "+
             ('Context limit reached; open source records for remaining details.' if coverage['partial'] else 'Only the selected project or matching records were reviewed.')+
             '\nMissing names, dates, completion status and causes must be confirmed from source records.')

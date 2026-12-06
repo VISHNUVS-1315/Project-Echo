@@ -54,3 +54,10 @@ def test_unrelated_question_does_not_trigger_workspace_dump():
 def test_detailed_topic_query_does_not_require_report_words_in_document():
     passages, _ = prepare_evidence('Give full details about frame', [record('1','Frame','Steel tubing selected.')])
     assert passages[0]['record_id'] == '1'
+
+
+def test_pending_action_does_not_hide_missing_owner():
+    passages, coverage = prepare_evidence('summarize', [record('1','Frame review','Action: update the CAD drawing. Due: Friday.')], project='Forge')
+    report = extractive_report(passages, coverage)
+    assert 'Owner not assigned in the retrieved evidence.' in report
+    assert 'Action: update the CAD drawing.' in report
