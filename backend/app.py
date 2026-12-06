@@ -148,6 +148,7 @@ class QuestionRequest(BaseModel):
     history: List[ChatMessage] = Field(default_factory=list)
     ai_provider: Optional[str] = None
     source_type: Optional[str] = Field(default=None, pattern=r"^(note|txt|pdf|document|spreadsheet|presentation|image|audio|video)$")
+    record_ids: Optional[List[str]] = None
 
 
 class AnswerResponse(BaseModel):
@@ -156,6 +157,7 @@ class AnswerResponse(BaseModel):
     search_only: bool = False
     insufficient_evidence: bool = False
     provider: str = "search_only"
+    diagnostic: Optional[str] = None
     coverage: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -333,6 +335,7 @@ async def health():
         "ai_provider": ai["provider"],
         "ai_model": ai["model"],
         "available_providers": ai.get("available_providers", []),
+        "ai_diagnostic": ai.get("diagnostic"),
         "records_count": count,
     }
 
@@ -501,9 +504,21 @@ async def ask_question(question_req: QuestionRequest):
         else:
             rows = conn.execute("SELECT * FROM records").fetchall()
 
-    records = [dict(r) for r in rows]
+    records = []
+    for r in rows:
+        d = dict(r)
+        if isinstance(d.get("metadata"), str):
+            try:
+                d["metadata"] = json.loads(d["metadata"])
+            except Exception:
+                d["metadata"] = {}
+        records.append(d)
     if question_req.source_type:
         records = [r for r in records if r["source_type"].lower() == question_req.source_type]
+    if question_req.record_ids:
+        allowed_ids = {rid.strip() for rid in question_req.record_ids if rid and rid.strip()}
+        if allowed_ids:
+            records = [r for r in records if r["id"] in allowed_ids]
     history_dicts = [{"role": m.role, "content": m.content} for m in question_req.history]
     passages, coverage = prepare_evidence(clean_q, records, history_dicts, question_req.project)
 
@@ -520,27 +535,39 @@ async def ask_question(question_req: QuestionRequest):
             provider=ai["provider"] if ai["configured"] else "search_only",
         )
 
-    references = [
-        {
-            "record_id": p["record_id"],
-            "title": p["title"],
-            "source_type": p["source_type"],
-            "source_path": p["source_path"],
-            "project": p["project"],
-            "date_recorded": p["date_recorded"],
-            "snippet": p["snippet"],
-            "score": p["score"],
-        }
-        for p in {p["record_id"]: p for p in passages}.values()
-    ]
+    seen_ref_ids = set()
+    references = []
+    for p in passages:
+        if p["record_id"] in seen_ref_ids:
+            continue
+        seen_ref_ids.add(p["record_id"])
+        references.append(
+            {
+                "record_id": p["record_id"],
+                "title": p["title"],
+                "filename": p.get("filename"),
+                "location": p.get("location"),
+                "source_type": p["source_type"],
+                "source_path": p["source_path"],
+                "project": p["project"],
+                "date_recorded": p["date_recorded"],
+                "snippet": p["snippet"],
+                "score": p["score"],
+            }
+        )
 
-    ai_answer, provider_used = await generate_grounded_answer(
+    generated = await generate_grounded_answer(
         clean_q,
         passages,
         history=history_dicts,
         requested_provider=question_req.ai_provider,
         coverage=coverage,
     )
+    if len(generated) == 3:
+        ai_answer, provider_used, diagnostic = generated
+    else:
+        ai_answer, provider_used = generated
+        diagnostic = None
     if ai_answer is not None:
         lowered = ai_answer.lower()
         insufficient = any(
@@ -561,6 +588,7 @@ async def ask_question(question_req: QuestionRequest):
             search_only=False,
             insufficient_evidence=insufficient,
             provider=provider_used,
+            diagnostic=None,
         )
 
     fallback_answer = extractive_report(passages, coverage)
@@ -571,6 +599,7 @@ async def ask_question(question_req: QuestionRequest):
         search_only=True,
         insufficient_evidence=False,
         provider="search_only",
+        diagnostic=diagnostic,
     )
 
 

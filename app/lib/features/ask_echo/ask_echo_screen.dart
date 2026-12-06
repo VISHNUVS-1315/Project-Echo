@@ -3,6 +3,7 @@ import 'package:project_echo/core/app_config.dart';
 import 'package:project_echo/core/product_copy.dart';
 import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/ask_echo/question_model.dart';
+import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
 import 'package:project_echo/services/api_service.dart';
 import 'package:project_echo/widgets/record_detail_dialog.dart';
 
@@ -35,8 +36,11 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
   final List<_QaTurn> _turns = [];
   List<String> _projects = ['All Projects'];
   String _selectedProject = 'All Projects';
+  List<KnowledgeRecord> _projectRecords = [];
+  final Set<String> _selectedRecordIds = {};
   String _selectedBrain = 'auto';
   String? _pendingQuestion;
+  String? _lastFailedQuestion;
   bool _isLoading = false;
   String? _error;
 
@@ -48,6 +52,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
       _questionController.text = widget.initialQuestion!;
     }
     _loadProjects();
+    _loadProjectRecords();
   }
 
   @override
@@ -84,6 +89,105 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
     } catch (_) {}
   }
 
+  Future<void> _loadProjectRecords() async {
+    try {
+      final project =
+          _selectedProject == 'All Projects' ? null : _selectedProject;
+      final records = await widget.apiService.listRecords(project: project);
+      if (!mounted) return;
+      final validIds = records.map((r) => r.id).toSet();
+      setState(() {
+        _projectRecords = records;
+        _selectedRecordIds.removeWhere((id) => !validIds.contains(id));
+      });
+    } catch (_) {}
+  }
+
+  String _diagnosticLabel(String code) {
+    if (code.contains('missing_credentials')) {
+      return 'AI key not configured on server — showing search excerpts.';
+    }
+    if (code.contains('authentication_failed')) {
+      return 'AI provider authentication failed — showing search excerpts.';
+    }
+    if (code.contains('rate_limited')) {
+      return 'AI provider rate limit reached — please retry shortly.';
+    }
+    if (code.contains('timeout')) {
+      return 'AI provider timed out — please retry.';
+    }
+    if (code.contains('model_unavailable')) {
+      return 'Configured AI model is unavailable — showing search excerpts.';
+    }
+    return 'AI provider temporarily unavailable — showing search excerpts.';
+  }
+
+  Future<void> _pickDocuments() async {
+    final picked = Set<String>.from(_selectedRecordIds);
+    final applied = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Scope to Documents'),
+          content: SizedBox(
+            width: 360,
+            height: 300,
+            child: _projectRecords.isEmpty
+                ? const Center(child: Text('No documents in this project.'))
+                : ListView.builder(
+                    itemCount: _projectRecords.length,
+                    itemBuilder: (_, i) {
+                      final rec = _projectRecords[i];
+                      final checked = picked.contains(rec.id);
+                      return CheckboxListTile(
+                        dense: true,
+                        value: checked,
+                        title: Text(rec.title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(
+                            rec.sourceType.toUpperCase(),
+                            style: const TextStyle(fontSize: 11)),
+                        onChanged: (v) {
+                          setDialogState(() {
+                            if (v == true) {
+                              picked.add(rec.id);
+                            } else {
+                              picked.remove(rec.id);
+                            }
+                          });
+                        },
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                setDialogState(() => picked.clear());
+              },
+              child: const Text('Clear'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Apply'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (applied == true && mounted) {
+      setState(() {
+        _selectedRecordIds
+          ..clear()
+          ..addAll(picked);
+      });
+    }
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
@@ -110,6 +214,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
     setState(() {
       _isLoading = true;
       _pendingQuestion = question;
+      _lastFailedQuestion = null;
       _error = null;
     });
     _scrollToBottom();
@@ -122,6 +227,9 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
           history: history,
           aiProvider: _selectedBrain,
           sourceType: widget.sourceType,
+          recordIds: _selectedRecordIds.isEmpty
+              ? null
+              : _selectedRecordIds.toList(),
         ),
       );
       if (!mounted) return;
@@ -133,8 +241,12 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
       _scrollToBottom();
     } catch (e) {
       if (!mounted) return;
+      if (_questionController.text.isEmpty) {
+        _questionController.text = question;
+      }
       setState(() {
         _pendingQuestion = null;
+        _lastFailedQuestion = question;
         _isLoading = false;
         _error = e.toString();
       });
@@ -180,6 +292,13 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                               color: AppColors.mainText, fontSize: 12),
                         ),
                       ),
+                      if (_lastFailedQuestion != null)
+                        TextButton(
+                          onPressed: _isLoading
+                              ? null
+                              : () => _askQuestion(_lastFailedQuestion),
+                          child: const Text('Retry'),
+                        ),
                     ],
                   ),
                 ),
@@ -217,9 +336,43 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                   ))
               .toList(),
           onChanged: (v) {
-            if (v != null) setState(() => _selectedProject = v);
+            if (v != null) {
+              setState(() {
+                _selectedProject = v;
+                _selectedRecordIds.clear();
+              });
+              _loadProjectRecords();
+            }
           },
         ),
+        if (_projectRecords.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          OutlinedButton(
+            onPressed: _pickDocuments,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: const Size(0, 36),
+              side: BorderSide(
+                color: _selectedRecordIds.isEmpty
+                    ? AppColors.border
+                    : AppColors.primaryBlack,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
+            child: Text(
+              _selectedRecordIds.isEmpty
+                  ? 'All Docs'
+                  : '${_selectedRecordIds.length} Doc${_selectedRecordIds.length == 1 ? '' : 's'}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.mainText,
+              ),
+            ),
+          ),
+        ],
         if (_turns.isNotEmpty) ...[
           const SizedBox(width: 8),
           IconButton(
@@ -435,6 +588,17 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                               ),
                           ],
                         ),
+                        if (turn.response.searchOnly &&
+                            turn.response.diagnostic != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _diagnosticLabel(turn.response.diagnostic!),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.secondaryText,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         SelectableText(
                           turn.response.answer,
@@ -451,14 +615,21 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                             runSpacing: 6,
                             children: turn.response.references.map((ref) {
                               final title =
-                                  (ref['title'] as String?) ?? 'Source Record';
+                                  (ref['filename'] as String?) ??
+                                      (ref['title'] as String?) ??
+                                      'Source Record';
+                              final location = ref['location'] as String?;
+                              final label = (location != null &&
+                                      location.isNotEmpty)
+                                  ? '$title · $location'
+                                  : title;
                               final recId =
                                   (ref['record_id'] as String?) ?? '';
                               return ActionChip(
                                 avatar: const Icon(Icons.article_outlined,
                                     size: 14, color: AppColors.primaryBlack),
                                 label: Text(
-                                  title,
+                                  label,
                                   style: const TextStyle(fontSize: 12),
                                 ),
                                 onPressed: recId.isEmpty

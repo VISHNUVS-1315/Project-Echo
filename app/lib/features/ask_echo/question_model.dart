@@ -16,6 +16,7 @@ class QuestionRequest {
   final List<ChatMessage> history;
   final String? aiProvider;
   final String? sourceType;
+  final List<String>? recordIds;
 
   QuestionRequest({
     required this.question,
@@ -23,6 +24,7 @@ class QuestionRequest {
     this.history = const [],
     this.aiProvider,
     this.sourceType,
+    this.recordIds,
   });
 
   Map<String, dynamic> toJson() {
@@ -32,6 +34,7 @@ class QuestionRequest {
       if (sourceType != null) 'source_type': sourceType,
       'history': history.map((m) => m.toJson()).toList(),
       if (aiProvider != null && aiProvider != 'auto') 'ai_provider': aiProvider,
+      if (recordIds != null && recordIds!.isNotEmpty) 'record_ids': recordIds,
     };
   }
 }
@@ -42,6 +45,7 @@ class AnswerResponse {
   final bool searchOnly;
   final bool insufficientEvidence;
   final String provider;
+  final String? diagnostic;
 
   AnswerResponse({
     required this.answer,
@@ -49,6 +53,7 @@ class AnswerResponse {
     required this.searchOnly,
     required this.insufficientEvidence,
     this.provider = 'search_only',
+    this.diagnostic,
   });
 
   factory AnswerResponse.fromJson(Map<String, dynamic> json) {
@@ -61,6 +66,7 @@ class AnswerResponse {
       searchOnly: (json['search_only'] as bool?) ?? false,
       insufficientEvidence: (json['insufficient_evidence'] as bool?) ?? false,
       provider: (json['provider'] as String?) ?? 'search_only',
+      diagnostic: json['diagnostic'] as String?,
     );
   }
 }

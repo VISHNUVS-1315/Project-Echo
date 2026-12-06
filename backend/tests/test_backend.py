@@ -284,3 +284,108 @@ def test_generated_detail_answer_keeps_coverage(client, monkeypatch):
     assert result['search_only'] is False
     assert result['provider'] == 'adaption_labs:test-model'
     assert 'Coverage: reviewed 1 of 1' in result['answer']
+
+
+def test_missing_api_key_reports_safe_diagnostic(client, monkeypatch):
+    tc, _ = client
+    monkeypatch.setenv("AI_PROVIDER", "adaption_labs")
+    monkeypatch.delenv("ADAPTION_API_KEY", raising=False)
+    tc.post("/records/", json={"title": "Spec", "content": "Aluminum frame chosen.", "source_type": "note", "project": "Nova"})
+    health = tc.get("/health").json()
+    assert health["ai_configured"] is False
+    assert str(health["ai_diagnostic"]).startswith("missing_credentials")
+    res = tc.post("/questions/", json={"question": "What frame was chosen?", "project": "Nova"}).json()
+    assert res["search_only"] is True
+    assert str(res["diagnostic"]).startswith("missing_credentials")
+
+
+def test_provider_failure_diagnostics_without_secret_leak(client, monkeypatch):
+    import httpx
+    import ai_provider
+
+    tc, _ = client
+    tc.post("/records/", json={"title": "Spec", "content": "Aluminum frame chosen.", "source_type": "note", "project": "Nova"})
+    monkeypatch.setenv("AI_PROVIDER", "adaption_labs")
+    monkeypatch.setenv("ADAPTION_API_KEY", "pt_live_super_secret_should_never_leak")
+
+    class FakeResp:
+        def __init__(self, status_code, text="err"):
+            self.status_code = status_code
+            self.text = text
+
+        def raise_for_status(self):
+            req = httpx.Request("POST", "https://api.prod.adaptionlabs.ai/api/v1/responses")
+            raise httpx.HTTPStatusError(f"HTTP {self.status_code}", request=req, response=httpx.Response(self.status_code, request=req, text=self.text))
+
+    for status_code, expected_diag in [(401, "authentication_failed"), (429, "rate_limited"), (404, "model_unavailable")]:
+        class FakeClient:
+            def __init__(self, *a, **kw): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            async def post(self, *a, **kw): return FakeResp(status_code)
+
+        monkeypatch.setattr(ai_provider.httpx, "AsyncClient", FakeClient)
+        res = tc.post("/questions/", json={"question": "What frame was chosen?", "project": "Nova", "ai_provider": "adaption_labs"}).json()
+        assert res["search_only"] is True
+        assert expected_diag in str(res["diagnostic"])
+        assert "pt_live_super_secret_should_never_leak" not in res["answer"]
+
+    class TimeoutClient:
+        def __init__(self, *a, **kw): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, *a, **kw): raise httpx.ReadTimeout("timed out")
+
+    monkeypatch.setattr(ai_provider.httpx, "AsyncClient", TimeoutClient)
+    res = tc.post("/questions/", json={"question": "What frame was chosen?", "project": "Nova", "ai_provider": "adaption_labs"}).json()
+    assert res["search_only"] is True
+    assert "timeout" in str(res["diagnostic"])
+
+
+def test_long_document_late_page_and_record_ids_isolation(client):
+    tc, _ = client
+    pages = "\n".join(f"[Page {i}]\n" + (f"Routine status check on module {i}. " * 4) for i in range(1, 20))
+    long_doc = pages + "\n[Page 20]\nFinal sign-off pending: Brake caliper bracket requires thermal shield update."
+    r1 = tc.post("/records/", json={"title": "Long Spec", "content": long_doc, "source_type": "pdf", "project": "Atlas"}).json()
+    r2 = tc.post("/records/", json={"title": "Other Doc", "content": "Unrelated thermal shield note in other doc.", "source_type": "note", "project": "Atlas"}).json()
+
+    res = tc.post("/questions/", json={
+        "question": "What is pending for the brake caliper bracket?",
+        "project": "Atlas",
+        "record_ids": [r1["id"]],
+    }).json()
+    assert [ref["record_id"] for ref in res["references"]] == [r1["id"]]
+    assert "Page 20" in (res["references"][0]["location"] or "")
+    assert "Brake caliper bracket" in res["answer"]
+    assert "Owner not assigned in the available records." in res["answer"]
+    assert r2["id"] not in {ref["record_id"] for ref in res["references"]}
+
+
+def test_conflicting_updates_and_followups(client):
+    tc, _ = client
+    tc.post("/records/", json={
+        "title": "March Architecture Note",
+        "content": "Decision: Use PostgreSQL for telemetry storage.",
+        "source_type": "note",
+        "project": "Echo",
+        "date_recorded": "2026-03-01",
+    })
+    tc.post("/records/", json={
+        "title": "April Architecture Update",
+        "content": "Decision: Switch telemetry storage from PostgreSQL to ClickHouse due to query latency.",
+        "source_type": "note",
+        "project": "Echo",
+        "date_recorded": "2026-04-10",
+    })
+    first = tc.post("/questions/", json={"question": "Summarize telemetry storage decisions", "project": "Echo"}).json()
+    assert len(first["references"]) == 2
+    followup = tc.post("/questions/", json={
+        "question": "Why?",
+        "project": "Echo",
+        "history": [
+            {"role": "user", "content": "Summarize telemetry storage decisions"},
+            {"role": "assistant", "content": first["answer"]},
+        ],
+    }).json()
+    assert followup["insufficient_evidence"] is False
+    assert "ClickHouse" in followup["answer"] or "PostgreSQL" in followup["answer"]
