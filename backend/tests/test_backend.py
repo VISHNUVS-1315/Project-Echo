@@ -176,7 +176,7 @@ def test_qa_cross_source_followup_unsupported_and_forgotten_knowledge(client):
     tc, _ = client
     demo = tc.post("/demo/import")
     assert demo.status_code == 200
-    assert demo.json()["imported"] == 4
+    assert demo.json()["imported"] == 12
 
     # Supported question
     q1 = tc.post(

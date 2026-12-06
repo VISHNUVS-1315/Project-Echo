@@ -746,6 +746,113 @@ async def import_demo_dataset():
             "date_recorded": "2024-01-20",
             "entry_type": "decision",
         },
+        {
+            "id": "demo-rec-005",
+            "title": "Thermal Bracket & Caliper Spec (Rev B)",
+            "content": (
+                "[Page 1]\nScope: Brake caliper bracket assembly for Project Orion EV drivetrain.\n"
+                "[Page 2]\nBaseline material: 6061-T6 aluminum chosen for a 1.4 kg weight reduction over steel.\n"
+                "[Page 3]\nThermal simulation shows peak caliper radiant heat reaches 210 C under repeated braking.\n"
+                "[Page 4]\nPending issue: Caliper bracket requires a stainless thermal shield before track sign-off.\n"
+                "[Page 5]\nOwner: Kavya (Mechanical Lead). Target CAD update deadline: 2024-04-22."
+            ),
+            "source_type": "pdf",
+            "project": "Project Orion",
+            "date_recorded": "2024-04-05",
+            "entry_type": "update",
+        },
+        {
+            "id": "demo-rec-006",
+            "title": "Vendor Quote Comparison - Battery Enclosure",
+            "content": (
+                "[Sheet: Quotes]\nVendor A: $420/unit, 4-week lead time, IP67 gasket included.\n"
+                "Vendor B: $365/unit, 7-week lead time, gasket sold separately.\n"
+                "Decision: Selected Vendor A to protect the Q2 prototype build schedule despite higher unit cost."
+            ),
+            "source_type": "spreadsheet",
+            "project": "Project Orion",
+            "date_recorded": "2024-04-08",
+            "entry_type": "decision",
+        },
+        {
+            "id": "demo-rec-007",
+            "title": "Q2 Architecture Review Slides - Telemetry Storage",
+            "content": (
+                "[Slide 1]\nTelemetry Storage Review — Project Mercury.\n"
+                "[Slide 2]\nInitial Q1 plan used PostgreSQL for all raw sensor rows.\n"
+                "[Slide 3]\nUpdated Decision: Migrate high-frequency raw sensor time-series to ClickHouse due to 10x faster range queries; keep PostgreSQL for metadata."
+            ),
+            "source_type": "presentation",
+            "project": "Project Mercury",
+            "date_recorded": "2024-04-12",
+            "entry_type": "decision",
+        },
+        {
+            "id": "demo-rec-008",
+            "title": "Security Audit Checklist - API Gateway",
+            "content": (
+                "Findings from internal API review on Project Atlas:\n"
+                "1. Rate limiting enabled at 120 req/min per workspace.\n"
+                "2. Unresolved risk: Webhook signature verification for legacy partner endpoints is still pending."
+            ),
+            "source_type": "document",
+            "project": "Project Atlas",
+            "date_recorded": "2024-04-14",
+            "entry_type": "update",
+        },
+        {
+            "id": "demo-rec-009",
+            "title": "Field Test Log - Sensor Node Firmware v2.3",
+            "content": (
+                "2024-04-16 Field Test Summary (Project Mercury): Tested 12 factory nodes under intermittent Wi-Fi.\n"
+                "Buffer persisted 45 minutes of readings locally with zero packet loss after reconnect.\n"
+                "Open issue: Watchdog timer rebooted node #7 twice during OTA flash; log capture pending."
+            ),
+            "source_type": "txt",
+            "project": "Project Mercury",
+            "date_recorded": "2024-04-16",
+            "entry_type": "update",
+        },
+        {
+            "id": "demo-rec-010",
+            "title": "Customer Onboarding Runbook",
+            "content": (
+                "Standard onboarding steps for Project Atlas enterprise workspaces:\n"
+                "- Provision SSO metadata and verify SAML assertion expiry.\n"
+                "- Run smoke test on /health and /questions/ before handoff.\n"
+                "- Owner: DevOps On-Call (rotation weekly)."
+            ),
+            "source_type": "document",
+            "project": "Project Atlas",
+            "date_recorded": "2024-04-18",
+            "entry_type": "meeting",
+        },
+        {
+            "id": "demo-rec-011",
+            "title": "Battery Cooling Harness Change Notice",
+            "content": (
+                "Change Notice CN-44 (Project Orion): Rerouted coolant return hose 18 mm clear of the rear harness clip "
+                "after vibration testing showed minor chafing on prototype #2. Harness clip supplier update pending."
+            ),
+            "source_type": "note",
+            "project": "Project Orion",
+            "date_recorded": "2024-04-20",
+            "entry_type": "update",
+        },
+        {
+            "id": "demo-rec-012",
+            "title": "Weekly Engineering Sync - Release Readiness",
+            "content": (
+                "Cross-project sync (2024-04-22):\n"
+                "- Project Mercury: Shadow-mode anomaly classifier reached 96.4% precision; ready for Ops sign-off.\n"
+                "- Project Atlas: Circuit-breaker reduced 401 auth errors to zero over 30 days.\n"
+                "- Project Orion: Waiting on thermal shield CAD revision before track test."
+            ),
+            "source_type": "note",
+            "project": "Project Mercury",
+            "date_recorded": "2024-04-22",
+            "entry_type": "meeting",
+        },
     ]
 
     imported = 0
