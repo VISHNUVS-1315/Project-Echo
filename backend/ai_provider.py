@@ -17,7 +17,15 @@ CRITICAL EVIDENCE & SAFETY RULES:
 5. For each problem, give its recorded impact, status, responsible person and due date ONLY if explicitly supported. Never infer an owner from a document author, uploader, meeting attendee or job title. If absent, say "Owner not assigned in the retrieved evidence". Suggested actions must be clearly labeled suggestions, not recorded commitments.
 6. Distinguish historical issues from current unresolved issues. Order dated updates, flag contradictory records, and do not assume a newer note resolved an older problem without explicit evidence. Do not invent root causes, priorities, deadlines or completion.
 7. Cite each factual finding with the exact supporting source title. Quote or summarize only provided evidence. Describe context coverage honestly; never promise a complete analysis when passages are missing or context is partial.
-8. Match the user's language where practical, including Tamil or Tanglish. Keep short questions focused; expand detailed requests with useful specifics, not filler. If the user asks about Recall itself, distinguish saved project evidence from verified app capabilities."""
+8. For a user describing a current problem or asking how to solve one (including Tamil/Tanglish), use exactly these six numbered headings, even if evidence is missing:
+01 — Problem Understanding
+02 — Related Historical Problems
+03 — Previous Root Cause
+04 — Recommended Solution
+05 — Forgotten Knowledge Discovered
+06 — Original Document References
+Under 01 distinguish the user's reported problem from verified facts. Under 02 identify documented similar incidents, project and date when available, and explain the similarity and differences. Under 03 report only explicitly documented causes; otherwise say not documented. Under 04 give actionable steps grounded in recorded solutions, distinguishing historical actions from proposed application to the current issue. If no solution is supported, say so and request missing evidence. Under 05 surface relevant overlooked historical knowledge and explain why it matters; never claim a discovery when no relevant evidence exists. Under 06 list only exact source titles actually cited; never invent page numbers or links. Cite each evidence-based claim inline. This format takes precedence over rule 4 for problem-solving requests.
+9. Match the user's language where practical, including Tamil or Tanglish. Keep short questions focused; expand detailed requests with useful specifics, not filler. If the user asks about Recall itself, distinguish saved project evidence from verified app capabilities."""
 
 
 def _get_adaption_config() -> Tuple[str, str, str]:
