@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:project_echo/core/app_config.dart';
+import 'package:project_echo/core/product_copy.dart';
+import 'package:project_echo/widgets/about_recall_dialog.dart';
 import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/core/user_preferences.dart';
 import 'package:project_echo/services/api_service.dart';
@@ -161,7 +163,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(title: const Text('Help & Support'), subtitle: const Text('Learn how to use Recall'),
             trailing: const Icon(Icons.chevron_right), onTap: _help),
           const Divider(height: 1),
-          const ListTile(title: Text('Recall'), subtitle: Text('AI organizational memory'), trailing: Text('1.9.0')),
+          ListTile(title: const Text('About Recall'), subtitle: const Text('What makes it useful for your team'),
+            trailing: const Icon(Icons.chevron_right), onTap: () => showAboutRecallDialog(context, onOpenLibrary: widget.onOpenLibrary)),
+          const ListTile(title: Text('App version'), trailing: Text(ProductCopy.version)),
           ListTile(title: const Text('Answer mode'), subtitle: Text(_health?.aiConfigured == true
             ? 'AI answers with source references' : 'Document search with source references')),
         ]),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:project_echo/core/app_config.dart';
+import 'package:project_echo/core/product_copy.dart';
 import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/ask_echo/question_model.dart';
 import 'package:project_echo/services/api_service.dart';
@@ -269,11 +270,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
 
   Widget _buildChatBody(BuildContext context) {
     if (_turns.isEmpty && _pendingQuestion == null) {
-      final starters = [
-        'Why was the streaming ETL pipeline adopted?',
-        'What is the system latency?',
-        'What happened after that?',
-      ];
+      final starters = ProductCopy.questions;
       return Center(
         child: SingleChildScrollView(
           child: Padding(
@@ -293,7 +290,7 @@ class _AskEchoScreenState extends State<AskEchoScreen> {
                 ),
                 const SizedBox(height: 14),
                 const Text(
-                  'How can I help your team?',
+                  'Ask your project’s history',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 20,

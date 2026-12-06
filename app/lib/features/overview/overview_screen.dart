@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:project_echo/core/app_config.dart';
+import 'package:project_echo/core/product_copy.dart';
+import 'package:project_echo/widgets/about_recall_dialog.dart';
 import 'package:project_echo/core/file_formats.dart';
 import 'package:project_echo/core/app_theme.dart';
 import 'package:project_echo/features/knowledge_library/knowledge_model.dart';
@@ -190,7 +192,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
     return Column(
       children: [
         const Text(
-          'What would you like to know?',
+          ProductCopy.headline,
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppColors.mainText,
@@ -201,12 +203,16 @@ class _OverviewScreenState extends State<OverviewScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          "Search across your team's documents, decisions, and conversations.",
+          ProductCopy.description,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: AppColors.secondaryText,
               ),
         ),
+        const SizedBox(height: 12),
+        TextButton(onPressed: () => showAboutRecallDialog(context,
+          onOpenLibrary: () => widget.onOpenDocuments('')),
+          child: const Text('What is Recall?')),
       ],
     );
   }
@@ -224,7 +230,7 @@ class _OverviewScreenState extends State<OverviewScreen> {
             maxLines: 4,
             textInputAction: TextInputAction.send,
             decoration: const InputDecoration(
-              hintText: 'Ask anything about your organization...',
+              hintText: 'e.g. Why did we choose this design?',
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
