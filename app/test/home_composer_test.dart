@@ -3,77 +3,60 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:project_echo/core/app_config.dart';
-import 'package:project_echo/features/ask_echo/question_model.dart';
-import 'package:project_echo/features/overview/overview_screen.dart';
+import 'package:project_echo/core/file_formats.dart';
+import 'package:project_echo/main.dart';
 import 'package:project_echo/services/api_service.dart';
 
 void main() {
-  testWidgets(
-    'Home forwards file scope and AI choice and defines upload types',
-    (tester) async {
-      AppConfig.setDefaultBrain('auto');
-      addTearDown(() => AppConfig.setDefaultBrain('auto'));
-      tester.view.physicalSize = const Size(390, 1000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      String? question;
-      String? scope;
-      String? uploadExtension;
-      final api = ApiService(
-        client: MockClient(
-          (request) async => http.Response(jsonEncode([]), 200),
-        ),
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: OverviewScreen(
-              apiService: api,
-              onOpenDocuments: (query, {project}) {},
-              onOpenAskRecall: (q, {sourceType}) {
-                question = q;
-                scope = sourceType;
-              },
-              onOpenAddKnowledge: ({fileExtension}) =>
-                  uploadExtension = fileExtension,
-              onDataChanged: () {},
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Search Docs'), findsNothing);
-      await tester.enterText(find.byType(TextField), 'Why lithium batteries?');
-      await tester.tap(find.byKey(const ValueKey('home-file-type')));
+  testWidgets('Old Home format renders Attach files, Search Docs, and submits to Ask Recall',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    String? askedQuestion;
+    final client = MockClient((req) async {
+      if (req.url.path == '/health') {
+        return http.Response(
+            jsonEncode({'status': 'healthy', 'ai_configured': true}), 200);
+      }
+      if (req.url.path == '/projects/' ||
+          req.url.path == '/records/' ||
+          req.url.path == '/timeline/') {
+        return http.Response('[]', 200);
+      }
+      if (req.url.path == '/questions/' && req.method == 'POST') {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        askedQuestion = body['question'] as String?;
+        return http.Response(
+          jsonEncode({
+            'answer': 'Grounded answer',
+            'references': [],
+            'search_only': false,
+            'insufficient_evidence': false,
+            'provider': 'gemini',
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 200);
+    });
+
+    await tester.pumpWidget(RecallApp(apiService: ApiService(client: client)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('PDF').last);
+
+    expect(find.text('Attach files'), findsOneWidget);
+    expect(find.text('Search Docs'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-file-type')), findsNothing);
+    expect(find.byKey(const ValueKey('home-ai-provider')), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'What is the latency?');
+    await tester.tap(find.byIcon(Icons.arrow_forward));
     await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('home-ai-provider')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Gemini').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.arrow_forward));
-      expect(question, 'Why lithium batteries?');
-      expect(scope, 'pdf');
-      expect(AppConfig.defaultBrain, 'gemini');
-      expect(
-        QuestionRequest(
-          question: question!,
-          sourceType: scope,
-          aiProvider: AppConfig.defaultBrain,
-        ).toJson(),
-        containsPair('source_type', 'pdf'),
-      );
-      await tester.tap(find.byTooltip('Attach a file'));
-      await tester.pumpAndSettle();
-      expect(find.text('PDF'), findsWidgets);
-      expect(find.widgetWithText(PopupMenuItem<String>, 'Text / Code'), findsOneWidget);
-      await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Text / Code'));
-      await tester.pumpAndSettle();
-      expect(uploadExtension, 'txt');
-      expect(tester.takeException(), isNull);
-    },
-  );
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pumpAndSettle();
+
+    expect(askedQuestion, 'What is the latency?');
+    expect(FileFormats.forGroup('pdf'), ['pdf']);
+  });
 }

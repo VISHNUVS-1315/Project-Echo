@@ -7,7 +7,7 @@ class RecallBenefit {
 class ProductCopy {
   static const headline = 'Remember the decision.\nFind the reason.';
   static const description = 'Find decisions, reasons and lessons in the records your team saves.';
-  static const version = '1.10.0';
+  static const version = '1.11.0';
   static const benefits = [
     RecallBenefit('Decision context', 'Find the reasons recorded behind a decision.'),
     RecallBenefit('Source references', 'Open the original record to check the context behind a result.'),
