@@ -30,6 +30,7 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
   String? _error;
   String _selectedProject = 'All Projects';
   String _selectedSourceType = 'All';
+  bool _filtersExpanded = false;
 
   @override
   void initState() {
@@ -148,9 +149,11 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
   }
 
   Widget _buildFilterBar() {
+    final hasActiveFilter =
+        _selectedProject != 'All Projects' || _selectedSourceType != 'All';
     return Container(
       decoration: AppDecorations.elevatedCard(radius: 14),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -160,9 +163,13 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
                 child: TextField(
                   controller: _searchController,
                   decoration: InputDecoration(
-                    hintText: 'Search by title, content, or project...',
+                    hintText: 'Search documents...',
                     prefixIcon: const Icon(Icons.search,
-                        color: AppColors.primaryBlack),
+                        color: AppColors.primaryBlack, size: 20),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
                             onPressed: () {
@@ -176,59 +183,120 @@ class _KnowledgeLibraryScreenState extends State<KnowledgeLibraryScreen> {
                   onSubmitted: (_) => _loadData(),
                 ),
               ),
-              const SizedBox(width: 10),
-              ElevatedButton(
-                onPressed: _loadData,
-                child: const Text('Filter'),
+              const SizedBox(width: 8),
+              ElevatedButton.icon(
+                onPressed: () =>
+                    setState(() => _filtersExpanded = !_filtersExpanded),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _filtersExpanded || hasActiveFilter
+                      ? AppColors.primaryBlack
+                      : AppColors.softGrey,
+                  foregroundColor: _filtersExpanded || hasActiveFilter
+                      ? Colors.white
+                      : AppColors.mainText,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                ),
+                icon: Icon(
+                  _filtersExpanded ? Icons.expand_less : Icons.tune,
+                  size: 16,
+                ),
+                label: Text(hasActiveFilter ? 'Filter •' : 'Filter'),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (_projects.length > 1)
-                DropdownButtonHideUnderline(
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 220),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.border),
-                      borderRadius: BorderRadius.circular(10),
-                      color: AppColors.surfaceWhite,
-                    ),
-                    child: DropdownButton<String>(
-                      value: _selectedProject,
-                      isDense: true,
-                      isExpanded: true,
-                      items: _projects
-                          .map((p) => DropdownMenuItem(
-                              value: p,
-                              child: Text(p, overflow: TextOverflow.ellipsis)))
-                          .toList(),
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setState(() => _selectedProject = value);
-                        _loadData();
-                      },
-                    ),
+          if (_filtersExpanded) ...[
+            const Divider(height: 18, color: AppColors.border),
+            if (_projects.length > 1) ...[
+              Text(
+                'Project',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              DropdownButtonHideUnderline(
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: AppColors.border),
+                    borderRadius: BorderRadius.circular(10),
+                    color: AppColors.canvasBackground,
+                  ),
+                  child: DropdownButton<String>(
+                    value: _selectedProject,
+                    isDense: true,
+                    isExpanded: true,
+                    items: _projects
+                        .map((p) => DropdownMenuItem(
+                            value: p,
+                            child: Text(p, overflow: TextOverflow.ellipsis)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _selectedProject = value);
+                      _loadData();
+                    },
                   ),
                 ),
-              ...['All', 'Note', 'TXT', 'PDF', 'Document', 'Spreadsheet', 'Presentation', 'Image', 'Audio', 'Video'].map((type) {
-                final selected = _selectedSourceType == type;
-                return ChoiceChip(
-                  label: Text(type),
-                  selected: selected,
-                  onSelected: (_) {
-                    setState(() => _selectedSourceType = type);
-                    _loadData();
-                  },
-                );
-              }),
+              ),
+              const SizedBox(height: 12),
             ],
-          ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'File Type',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                if (hasActiveFilter)
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _selectedProject = 'All Projects';
+                        _selectedSourceType = 'All';
+                      });
+                      _loadData();
+                    },
+                    child: const Text('Reset'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ...[
+                  'All',
+                  'Note',
+                  'TXT',
+                  'PDF',
+                  'Document',
+                  'Spreadsheet',
+                  'Presentation',
+                  'Image',
+                  'Audio',
+                  'Video',
+                ].map((type) {
+                  final selected = _selectedSourceType == type;
+                  return ChoiceChip(
+                    label: Text(type),
+                    selected: selected,
+                    onSelected: (_) {
+                      setState(() => _selectedSourceType = type);
+                      _loadData();
+                    },
+                  );
+                }),
+              ],
+            ),
+          ],
         ],
       ),
     );
