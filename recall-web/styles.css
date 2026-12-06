@@ -13,3 +13,5 @@ dialog{border:1px solid var(--border);border-radius:16px;width:min(620px,calc(10
 .setting-copy strong{overflow-wrap:anywhere}
 
 .dbody{overflow-wrap:anywhere}
+
+.story-link{margin-top:16px;background:transparent;border-color:transparent;color:var(--muted)}.story-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:22px 0}.story-benefit h3,.story-handover h3{font-size:1rem;margin:0 0 8px}.story-benefit p,.story-handover p{font-size:.875rem;color:var(--muted);margin:0;line-height:1.6}.story-benefit{padding:16px;background:var(--soft);border-radius:12px;min-width:0}.story-handover{padding:20px 0;border-top:1px solid var(--border)}.story-handover strong{display:block;margin-top:14px;font-size:.875rem}@media(max-width:480px){.story-grid{grid-template-columns:1fr}}
